@@ -84,6 +84,12 @@
   --type-poster-stamp: clamp(1.6rem, 4.55vw, 4.4rem);
   --index-photo: clamp(42px, 6.5dvh, 68px);
   --desk-max: 1060px;
+  --walnut: url("/art/walnut.webp");
+  --cork: url("/art/cork.webp");
+  --lamp-light: radial-gradient(ellipse at 27% 0%, #ffcf773e, transparent 58%, #100b087a);
+  --pin: radial-gradient(circle at 34% 24%, #ffd5a0, #d83b31 32%, #781d19 75%);
+  --paper-edge: #fff6df;
+  --type-file: "PT Serif", var(--font);
   --thread: #b9634c;
 
   --s1: 4px;

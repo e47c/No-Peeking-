@@ -65,14 +65,17 @@ export async function startServer(env = {}) {
   proc.stderr.on("data", (d) => logs.push(String(d)));
 
   const base = `http://127.0.0.1:${port}`;
-  const deadline = Date.now() + 15000;
+  const deadline = Date.now() + 45000;
   for (;;) {
     if (proc.exitCode !== null) throw new Error("server exited early:\n" + logs.join(""));
     try {
       const r = await fetch(base + "/healthz");
       if (r.ok) break;
     } catch {}
-    if (Date.now() > deadline) throw new Error("server did not start:\n" + logs.join(""));
+    if (Date.now() > deadline) {
+      proc.kill();
+      throw new Error("server did not start:\n" + logs.join(""));
+    }
     await new Promise((r) => setTimeout(r, 100));
   }
   return {

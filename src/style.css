@@ -4,6 +4,12 @@
 @layer base {
 
 @font-face {
+  font-family: "PT Serif";
+  src: url("/fonts/pt-serif-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
   font-family: "Big Shoulders";
   src: url("/fonts/big-shoulders-latin-wght-normal.woff2") format("woff2");
   font-weight: 100 900;

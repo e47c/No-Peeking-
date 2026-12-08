@@ -627,3 +627,64 @@ dialog.guess .gactions .ghost:hover { background: var(--paper-well); }
   .slots { grid-template-columns: minmax(0, 1fr); }
   .menu .menu-note { display: none; }
 }
+
+/* A single corkboard holds the live photographs. */
+body[data-screen="menu"] .menu, #screen-game,
+body[data-screen="lobby"], body[data-screen="results"] {
+  background: var(--lamp-light), var(--walnut) center / auto repeat;
+}
+.menu .title, .menu .tagline, .menu .who-chip { color: var(--text); }
+.menu .eyebrow, .menu .tagline strong, .menu .legal a { color: var(--accent); }
+.menu .menu-note, body[data-screen="menu"] .credits { color: var(--secondary); }
+.menu .menu-btns .ghost, body[data-screen="menu"] #muteBtn {
+  color: var(--text); background: var(--black); border-color: var(--visible-line);
+}
+.menu :focus-visible { outline-color: var(--focus); }
+.case-poster {
+  background: var(--cork); border: var(--s2) solid var(--docket-ink);
+  box-shadow: var(--pop); transform: rotate(2deg);
+}
+.poster-file { background: var(--paper-texture), var(--paper); }
+.poster-clamp, .dossier::after {
+  position: absolute; content: ""; z-index: 2; width: var(--s4); height: var(--s4);
+  left: 50%; top: calc(-1 * var(--s1)); border-radius: 50%; background: var(--pin);
+  box-shadow: var(--elevation); pointer-events: none;
+}
+.case-desk {
+  background: var(--cork); border: var(--s1) solid var(--docket-ink);
+  padding: var(--s4); box-shadow: var(--pop);
+}
+.case-desk::before { inset-inline: var(--s3); top: var(--s6); }
+.dossier { padding: var(--s2) var(--s4); transform: rotate(-.65deg); }
+.dossier[data-personal] { transform: rotate(.65deg); }
+.dossier::before { display: none; }
+.file-foot { grid-row: 1; padding: var(--s1) 0; border: 0; align-items: center; }
+.file-foot h2 { font: 700 var(--type-md)/1.15 var(--type-file); }
+.file-foot p { font-size: var(--type-xs); }
+.file-head { grid-row: 3; padding: var(--s1) 0 0; }
+.file-image {
+  grid-row: 2; width: 80%; justify-self: center; background: var(--black);
+  border: var(--s1) solid var(--paper-edge); box-shadow: var(--elevation);
+}
+.dossier { grid-template-rows: auto auto auto; }
+.dossier[data-picture="hidden"] .file-image { border-style: solid; }
+.verdict { inset: auto auto 19% 12%; font-size: var(--type-stamp); }
+.redaction > svg { width: var(--s12); }
+.hud, .dock { background: var(--black); }
+@keyframes place-file { from { translate: 0 var(--s1); rotate: -1deg; } to { translate: 0 0; rotate: 0deg; } }
+@media (max-height:620px) and (min-width:681px) {
+  .case-desk { padding: var(--s2); }
+  .dossier { padding-block: var(--s1); }
+  .file-image { margin-top: 0; }
+}
+@media (max-width:680px) {
+  .case-poster { aspect-ratio: 1.25; }
+  .case-desk { padding: var(--s2); }
+  .dossier { padding-inline: var(--s2); }
+  #companionFile .file-head { grid-row: 1; }
+  #companionFile .file-foot { grid-row: 2; grid-column: 2; align-items: start; }
+  #companionFile .file-image { grid-column: 1; width: 100%; }
+  #companionFile .verdict { font-size: var(--type-xs); }
+}
+
+.menu .title-last i { color: var(--action-cue); }

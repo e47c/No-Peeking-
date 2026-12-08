@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#131522" />
+    <meta name="theme-color" content="#100d0c" />
     <title>No Peeking!</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body data-screen="loading">
     <!-- icon set -->
-    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <svg class="icon-library" width="0" height="0" aria-hidden="true" focusable="false">
       <symbol id="i-eye" viewBox="0 0 32 20"><path d="M1.5 10C6.5 2.5 25.5 2.5 30.5 10 25.5 17.5 6.5 17.5 1.5 10Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="10" r="4.4" fill="currentColor"/></symbol>
       <symbol id="i-eye-closed" viewBox="0 0 32 20"><path d="M1.5 6C7 13.5 25 13.5 30.5 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M7 11.6l-2.6 3.8M16 13.4v4.8M25 11.6l2.6 3.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
       <symbol id="i-camera" viewBox="0 0 32 28"><path d="M3 8h6l2-4h10l2 4h6v17H3z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="16" cy="16" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/></symbol>
@@ -50,7 +50,7 @@
       <section id="screen-menu" class="screen menu hidden">
         <div class="menu-copy">
           <p class="eyebrow"><svg aria-hidden="true"><use href="#i-mic"/></svg> A voice-call party game</p>
-          <h1 class="title">No<br />Peeking<span>!</span></h1>
+          <h1 class="title"><span class="title-first">No <svg class="title-eye" aria-hidden="true"><use href="#i-eye"/></svg></span><span class="title-last">Peeking<i>!</i></span></h1>
           <p class="tagline">Everyone can see your card. <strong>Except you.</strong></p>
           <div class="menu-btns">
             <button id="playBtn" class="btn primary huge" type="button" data-sfx="none" disabled>Play <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
@@ -60,26 +60,6 @@
           <div id="whoChip" class="who-chip hidden"></div>
           <p class="menu-note">Your voice call is your room. No code needed.</p>
           <footer id="legal" class="legal hidden"><a id="termsLink" href="#">Terms</a><a id="privacyLink" href="#">Privacy</a></footer>
-        </div>
-        <div class="menu-visual">
-          <svg id="mascot" class="mascot" viewBox="0 0 420 350" role="img" aria-label="Two eyes peeking over a face-down card">
-            <defs>
-              <pattern id="card-dots" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#131522" opacity=".23"/></pattern>
-            </defs>
-            <path d="M44 66h58M57 54v25m294 190h31m-15-15v31M68 288h32m-16-16v32" stroke="#b7a5ff" stroke-width="3" stroke-linecap="round"/>
-            <circle cx="207" cy="177" r="146" fill="none" stroke="#7665a9" stroke-dasharray="3 8" stroke-width="2"/>
-            <rect x="111" y="59" width="173" height="232" rx="25" fill="#b7a5ff" stroke="#131522" stroke-width="4" transform="rotate(-19 198 175)"/>
-            <rect x="143" y="61" width="173" height="232" rx="25" fill="#f7f2e5" stroke="#131522" stroke-width="4" transform="rotate(19 230 177)"/>
-            <g transform="rotate(-5 210 176)">
-              <rect x="119" y="59" width="183" height="240" rx="26" fill="#131522" transform="translate(6 8)"/>
-              <rect x="119" y="59" width="183" height="240" rx="26" fill="#ddf67a" stroke="#131522" stroke-width="4"/>
-              <rect x="129" y="69" width="163" height="220" rx="20" fill="url(#card-dots)" stroke="#131522" stroke-width="1.5"/>
-              <g class="eye"><ellipse cx="178" cy="162" rx="31" ry="34" fill="#f7f2e5" stroke="#131522" stroke-width="3"/><g class="pupil"><circle cx="184" cy="162" r="14" fill="#131522"/><circle cx="180" cy="157" r="4" fill="#fff"/></g></g>
-              <g class="eye"><ellipse cx="243" cy="162" rx="31" ry="34" fill="#f7f2e5" stroke="#131522" stroke-width="3"/><g class="pupil"><circle cx="248" cy="162" r="14" fill="#131522"/><circle cx="244" cy="157" r="4" fill="#fff"/></g></g>
-              <rect x="147" y="184" width="128" height="42" rx="8" fill="#131522"/>
-              <path d="M177 206h14m13 0h14m13 0h14" stroke="#ddf67a" stroke-width="4" stroke-linecap="round"/>
-            </g>
-          </svg>
         </div>
       </section>
 
@@ -105,29 +85,61 @@
 
       <!-- GAME -->
       <section id="screen-game" class="screen hidden">
-        <div class="table-wrap"><div id="table" class="table"></div></div>
+        <div id="projection" class="projection">
+          <div class="projection-in">
+            <div class="projection-copy">
+              <p id="projectionLabel" class="eyebrow"><svg aria-hidden="true"><use href="#i-eye"/></svg><span>On screen</span></p>
+              <h2 id="projectionPlayer"></h2>
+              <p id="projectionCaption" class="projection-caption"></p>
+            </div>
+            <div class="projection-frame">
+              <img id="projectionImage" class="hidden" alt="" />
+              <div id="projectionShutter" class="shutter">
+                <div class="shutter-mark"><svg aria-hidden="true"><use href="#i-eye-closed"/></svg></div>
+              </div>
+              <button id="projectionZoom" class="zoombtn" type="button" hidden><svg aria-hidden="true"><use href="#i-zoom"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <div class="rail-heading">
+            <h3 id="railTitle">Everyone's cards</h3>
+            <div class="rail-meta">
+              <span id="railCount"></span>
+              <div id="railNav" class="rail-nav" hidden>
+                <button id="railPrev" class="icon-btn" type="button" aria-label="Scroll to previous cards" aria-controls="table"><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+                <button id="railNext" class="icon-btn" type="button" aria-label="Scroll to next cards" aria-controls="table"><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+              </div>
+            </div>
+          </div>
+          <div id="table" class="table" role="region" aria-labelledby="railTitle" tabindex="0"></div>
+        </div>
       </section>
 
       <!-- RESULTS -->
       <section id="screen-results" class="screen results hidden">
-        <div id="winStage" class="win-stage">
-          <div class="rays" aria-hidden="true"></div>
-          <div class="spot" aria-hidden="true"></div>
-          <button id="skipBtn" class="btn ghost small hidden" type="button">Skip</button>
-          <div id="suspense" class="suspense hidden" aria-hidden="true">And the winner is…</div>
-          <div id="winnerCard" class="winner-card hidden">
-            <svg class="trophy" aria-hidden="true"><use href="#i-trophy"/></svg>
-            <div id="winAvatars" class="win-avatars"></div>
-            <div id="winKicker" class="win-kicker">Champion</div>
-            <h2 id="winName" class="win-name"></h2>
-            <div id="winScore" class="win-score"></div>
-            <div id="winChips" class="win-chips"></div>
+        <div class="ceremony">
+          <div id="winStage" class="win-stage">
+            <div class="rays" aria-hidden="true"></div>
+            <div class="spot" aria-hidden="true"></div>
+            <button id="skipBtn" class="btn ghost small hidden" type="button">Skip</button>
+            <div id="suspense" class="suspense hidden" aria-hidden="true">And the winner is…</div>
+            <div id="winnerCard" class="winner-card hidden">
+              <svg class="trophy" aria-hidden="true"><use href="#i-trophy"/></svg>
+              <div id="winAvatars" class="win-avatars"></div>
+              <div id="winKicker" class="win-kicker">Champion</div>
+              <h2 id="winName" class="win-name"></h2>
+              <div id="winScore" class="win-score"></div>
+              <div id="winChips" class="win-chips"></div>
+            </div>
           </div>
+          <div id="podium" class="podium"></div>
         </div>
-        <div id="podium" class="podium"></div>
-        <h3 id="boardTitle" class="board-title pre">Final standings</h3>
-        <ol id="standings" class="standings pre"></ol>
-        <div id="resultActions" class="result-actions pre"></div>
+        <div class="result-board">
+          <h3 id="boardTitle" class="board-title pre">Final standings</h3>
+          <ol id="standings" class="standings pre"></ol>
+          <div id="resultActions" class="result-actions pre"></div>
+        </div>
       </section>
     </main>
 

@@ -32,7 +32,7 @@ test("the bundled sound mix decodes and measures under the budget", async (t) =>
   }
   const fonts = await countAssets("public/fonts", /\.woff2$/);
   const audio = await countAssets("public/audio", /\.mp3$/);
-  const total = await countAssets("dist", /\.(?:js|css|woff2|mp3|html|svg)$/);
+  const total = await countAssets("dist", /\.(?:js|css|woff2|mp3|html|svg|webp)$/);
   assert.ok(fonts < 150_000);
   assert.ok(audio < 1_000_000);
   assert.ok(total < 1_500_000);

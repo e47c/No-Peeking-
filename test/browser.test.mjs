@@ -96,8 +96,8 @@ const coloursOf = (page, urls) => page.evaluate(async (list) => {
 }, urls);
 
 async function openPlayer(browser, server, player, room) {
-  const viewports = { a1: { width: 960, height: 540 }, b2: { width: 390, height: 844 }, c3: { width: 1280, height: 720 } };
-  const ctx = await browser.newContext({ viewport: viewports[player.id], reducedMotion: player.id === "b2" ? "reduce" : "no-preference" });
+  const viewports = { a1: { width: 960, height: 540 }, b2: { width: 390, height: 844 }, c3: { width: 1440, height: 900 } };
+  const ctx = await browser.newContext({ viewport: viewports[player.id], isMobile: player.id === "b2", hasTouch: player.id === "b2", reducedMotion: player.id === "b2" ? "reduce" : "no-preference" });
   ctx.setDefaultTimeout(20000);
   const page = await ctx.newPage();
   const received = [];
@@ -138,6 +138,8 @@ async function activate(player, button) {
       return button.evaluate((element) => document.activeElement === element);
     }, "keyboard focus to reach the button");
     await player.page.keyboard.press("Enter");
+  } else if (player.id === "b2") {
+    await button.tap();
   } else {
     await button.click();
   }
@@ -220,7 +222,7 @@ test("a whole game in a real browser, then a rematch, shows every card correctly
               `${p.name} to be dealt ${players.length - 1} cards`);
           }
 
-          // Each player's own view of the table. A player's own tile reads "???" to them
+          // Each player's own view of the table. A player's own tile reads "Hidden from you"
           // but shows the real caption to everyone else, so each view has to be read from
           // the page that owns it.
           const tables = {};
@@ -251,7 +253,7 @@ test("a whole game in a real browser, then a rematch, shows every card correctly
               `${viewer.name}'s own card should be covered by the censor bar`);
             assert.equal(await cardColour(viewer.page, viewer.id), null,
               `${viewer.name} can see the card they are holding - privacy leak`);
-            assert.equal(mine.find((x) => x.player === viewer.id).caption, "???",
+            assert.equal(mine.find((x) => x.player === viewer.id).caption, "Hidden from you",
               `${viewer.name} must not be told the name of the card they are holding`);
 
             // 2. every other card shows exactly the picture its owner uploaded
@@ -287,11 +289,25 @@ test("a whole game in a real browser, then a rematch, shows every card correctly
             const cur = await askerId(ana);
             if (!cur) break;
             const asker = players.find((p) => p.id === cur);
+            const projection = asker.page.locator("#projection");
+            await until(async () => (await projection.getAttribute("data-picture")) === "hidden", "the active player's shutter");
+            assert.equal(await projection.locator("img").getAttribute("src"), null);
+            assert.equal(await projection.locator("#projectionZoom").isVisible(), false);
             await activate(asker, asker.page.getByRole("button", { name: "I know it!" }));
+            await asker.page.locator("#dlgGuess").waitFor({ state: "visible" });
+            assert.equal(await asker.page.locator("#dlgGuess img").count(), 0);
+            let votes = 0;
             for (const p of players) {
               if (p.id === cur) continue;
-              await until(() => p.page.getByRole("button", { name: /Correct/ }).isVisible(), `${p.name}'s vote buttons`);
-              await activate(p, p.page.getByRole("button", { name: /Correct/ }));
+              const correct = p.page.getByRole("button", { name: "Correct" });
+              await until(() => correct.isVisible(), `${p.name}'s vote buttons`);
+              const expected = await p.page.locator(`#table [data-player="${cur}"] img`).getAttribute("src");
+              assert.equal(await p.page.locator("#projectionImage").getAttribute("src"), expected);
+              assert.equal(await p.page.locator("#dlgGuess img").getAttribute("src"), expected);
+              await activate(p, correct);
+              if (++votes === 1) {
+                await until(async () => /You voted Correct\./.test(await p.page.locator("#gVotes").textContent()), "a vote receipt");
+              }
             }
             const tile = asker.page.locator(`#table .polaroid[data-player="${cur}"]`);
             await until(async () => /\bsolved\b/.test(await tile.getAttribute("class")), `${asker.name} to solve`);
@@ -316,6 +332,10 @@ test("a whole game in a real browser, then a rematch, shows every card correctly
       // the winner screen
       for (const p of players) {
         await until(() => p.page.locator("#screen-results").isVisible(), `${p.name} at the results`);
+      }
+      for (const p of players) {
+        assert.equal(await p.page.locator("#projectionImage").getAttribute("src"), null);
+        assert.equal(await p.page.locator("#table img, #dlgGuess img, #zoomImg[src]").count(), 0);
       }
       const reduced = players.find((p) => p.id === "b2");
       await until(async () => / wins? with \d+ points?/.test(await reduced.page.locator("#announcer").textContent()), "the winner announcement in reduced motion");

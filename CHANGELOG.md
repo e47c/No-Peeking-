@@ -1,5 +1,11 @@
 # Changelog
 
+## The Screening Room
+
+- Built a full-bleed projector poster with locally bundled Dela Gothic One and Space Grotesk.
+- Recast uploads as a film strip, put the active portrait on the projector, and moved the rest of the table into a film rail.
+- Added an aggregate voting display and personalized receipt. Refined the winner reveal and made replay reachable from the small Discord panel.
+
 ## Manga redesign and a calm sound set — 27 November 2026
 
 No gameplay, server or rules changes. Everything below is how the game looks and sounds.

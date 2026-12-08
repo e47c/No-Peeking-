@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 ﻿import fs from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright";
@@ -5,7 +6,7 @@ import { startServer } from "./helpers.mjs";
 
 const pass = process.argv[2] || "after";
 const output = process.env.NP_SCREENSHOTS_ROOT || "screenshots";
-const sizes = [[1280, 720], [960, 540], [390, 844]];
+const sizes = [[1440, 900], [1280, 720], [960, 540], [390, 844]];
 const colors = ["#137575", "#b15931", "#785891", "#687634", "#406782", "#9e545d"];
 const names = ["Mika", "Jules", "Samira", "Ren", "Val", "Imani", "Jin", "Charlie", "Noor", "Dani", "Alex", "Alexandria The Extremely Long Display Name"];
 const characters = ["The Night Courier", "Captain Tangerine", "Professor Plum", "The Moss Keeper", "River Scout", "Lady Velvet"];
@@ -22,7 +23,7 @@ try {
   for (const [width, height] of sizes) {
     const dir = path.resolve(output, pass, width + "x" + height);
     await fs.mkdir(dir, { recursive: true });
-    const page = await browser.newPage({ viewport: { width, height } });
+    const page = await browser.newPage({ viewport: { width, height }, isMobile: width === 390, hasTouch: width === 390 });
     const offOrigin = new Set();
     page.on("request", (r) => {
       if (/^https?:/.test(r.url()) && !r.url().startsWith(server.base + "/")) offOrigin.add(r.url());
@@ -33,6 +34,8 @@ try {
     let socket;
     await page.routeWebSocket("**/.proxy/ws?*", (ws) => { socket = ws; });
     await page.goto(server.base + "/?np_dev=Mika&np_id=1&np_room=screenshot", { waitUntil: "domcontentloaded" });
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
     const measurements = [];
     const shot = async (name, settle = 150) => {
       if (settle) await page.waitForTimeout(settle);
@@ -139,12 +142,31 @@ try {
     six[1].status = "solved"; six[1].score = 6; six[1].lastPoints = 6; six[2].status = "out"; six[2].wrong = 3; six[3].online = false;
     round(six, "5");
     await shot("18-table-six-solutions");
+    await page.locator("#screen-game").focus();
     round(large, "12");
     await shot("19-table-twelve-long-turn");
+    const rail = page.locator("#table");
+    await page.waitForFunction(() => document.querySelector("#table").scrollLeft > 0);
+    if (width === 390) {
+      await rail.focus();
+      await page.keyboard.press("Home");
+      await rail.evaluate((node) => { node.scrollLeft = node.scrollWidth; });
+      await page.keyboard.press("ArrowLeft");
+    } else {
+      await click("#railPrev");
+    }
+    await page.waitForFunction(() => {
+      const rail = document.querySelector("#table");
+      return rail.scrollLeft < rail.scrollWidth - rail.clientWidth - 1;
+    });
+    await shot("19b-film-rail-browsing");
     round(three, "1", { guess: guess("1") });
     await shot("20-guess-guesser");
     round(three, "2", { guess: guess("2") });
     await shot("21-guess-voter");
+    await click("#gActs button:first-child");
+    round(three, "2", { guess: { ...guess("2"), yes: 1, myVote: true } });
+    await shot("21b-vote-receipt");
     round(three, "1", { events: [{ id: 2, type: "react", playerId: "2", to: "1", value: "yes" }, { id: 3, type: "react", playerId: "3", to: "2", value: "no" }, { id: 4, type: "react", playerId: "2", to: "3", value: "maybe" }] });
     await shot("22-quick-answers", 260);
     round(three, "2", { log: "Mika guessed right! +3 points", events: [{ id: 5, type: "correct", playerId: "1", points: 3 }] });
@@ -158,7 +180,7 @@ try {
     await shot("26-winner-suspense", 100);
     await page.locator("#winnerCard").waitFor();
     await shot("27-winner-reveal");
-    if (await page.locator("#skipBtn").isVisible()) await click("#skipBtn");
+    await page.locator("#resultActions").waitFor();
     await shot("28-winner-and-standings");
     state("GAME_END", scored.map((p, i) => i === 1 ? { ...p, score: 9 } : p));
     await shot("29-results-tie");
@@ -167,7 +189,14 @@ try {
     await socket.close();
     await page.locator("#net").waitFor();
     await shot("31-reconnect", 80);
-    await fs.writeFile(path.join(dir, "checks.json"), JSON.stringify({ measurements, offOrigin: [...offOrigin] }, null, 2));
+    await fs.writeFile(path.join(dir, "checks.json"), JSON.stringify({ measurements, offOrigin: [...offOrigin], errors }, null, 2));
+    assert.deepEqual(errors, [], "page errors");
+    assert.deepEqual([...offOrigin], [], "off-origin requests");
+    for (const view of measurements) {
+      assert.ok(view.scrollWidth <= view.width && !view.mainOverflow, view.state + " has horizontal viewport overflow");
+      assert.equal(view.dockOverlapsTable, false, view.state + " has dock overlap");
+      assert.deepEqual(view.smallControls, [], view.state + " has undersized buttons");
+    }
     console.log(pass + " " + width + "x" + height + " " + measurements.length + " screenshots");
     await page.close();
   }

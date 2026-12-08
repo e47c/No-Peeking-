@@ -31,7 +31,7 @@ function score(node, points) {
   node.setAttribute("aria-label", `${points} ${points === 1 ? "point" : "points"}`);
 }
 
-const ACCENTS = ["#ff4a2e", "#ffcf33", "#1fc6b4", "#ff8bd0", "#7aa8ff", "#a5e05a", "#c79bff", "#ff9d3d"];
+const ACCENTS = Array.from({ length: 8 }, (_, i) => `var(--player-${i + 1})`);
 // Reading a very large file into memory can crash a phone browser, so refuse it up front.
 const MAX_PICK_BYTES = 25 * 1024 * 1024;
 // The free hosting plan sleeps when nobody is playing and can take about a minute to wake.
@@ -44,7 +44,7 @@ const A = {
   cur: null, prev: null, lastEv: null, screen: "loading",
   imgCache: new Map(), roster: new Map(), tiles: new Map(),
   slots: [], pending: [], pendingName: [], sending: new Set(), slotsBuilt: false,
-  dockSig: "", guessKey: "", guessActSig: "", resultsKey: "", armTimer: 0,
+  projectionKey: "", railFocusId: null, dockSig: "", guessKey: "", guessActSig: "", resultsKey: "", armTimer: 0,
   epoch: null, confirmed: [], autoTried: [], resTimers: [], resIntervals: [],
 };
 
@@ -103,18 +103,6 @@ function showScreen(name) {
 }
 
 // ---------- menu ----------
-function initMascot() {
-  if (reduceMotion) return;
-  const pupils = [...$("mascot").querySelectorAll(".pupil")];
-  window.addEventListener("pointermove", (e) => {
-    if (A.screen !== "menu") return;
-    const r = $("mascot").getBoundingClientRect();
-    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height * 0.45);
-    const dist = Math.hypot(dx, dy) || 1, k = Math.min(1, dist / 260);
-    pupils.forEach((p) => { p.style.transform = `translate(${(dx / dist) * 12 * k}px, ${(dy / dist) * 9 * k}px)`; });
-  }, { passive: true });
-}
-
 function setMuteIcon() {
   const m = audio.state.muted;
   const b = $("muteBtn");
@@ -336,7 +324,7 @@ function updateTile(t, p, s, idx) {
   const entry = s.table.find((x) => x.holderId === p.id);
   const src = entry ? A.imgCache.get(entry.key) : null;
   const r = t.root;
-  r.dataset.player = p.id; // lets the browser tests find a specific player's card
+  r.dataset.player = p.id;
   r.style.setProperty("--player-accent", accent(s, p.id));
   r.style.setProperty("--i", idx);
   setAvatar(t.av, p);
@@ -355,7 +343,9 @@ function updateTile(t, p, s, idx) {
   t.lives.setAttribute("aria-label", `${3 - p.wrong} of 3 lives left`);
 
   r.classList.toggle("mine", mine);
-  r.classList.toggle("asking", p.id === cur && !s.roundDone);
+  const asking = p.id === cur && !s.roundDone;
+  r.classList.toggle("asking", asking);
+  if (asking) r.setAttribute("aria-current", "true"); else r.removeAttribute("aria-current");
   r.classList.toggle("solved", p.status === "solved");
   r.classList.toggle("out", p.status === "out");
   r.classList.toggle("offline", !p.online);
@@ -369,15 +359,76 @@ function updateTile(t, p, s, idx) {
   if (t.c.censored && !censored) { r.classList.add("revealed"); sfx.reveal(); announce("Your card is revealed"); }
   if (censored) r.classList.remove("revealed");
   t.c.censored = censored;
-  t.cap.textContent = entry ? entry.name : mine ? "???" : "";
-  if (entry && src) { t.img.alt = entry.name; t.zoom.setAttribute("aria-label", `Enlarge picture of ${entry.name}`); t.zoom.onclick = () => zoomIn(src, entry.name); }
+  t.cap.textContent = entry ? entry.name : mine ? "Hidden from you" : "Waiting for picture";
+  if (entry && src) {
+    t.img.alt = entry.name;
+    t.zoom.setAttribute("aria-label", `Enlarge picture of ${entry.name}`);
+    t.zoom.onclick = () => zoomIn(src, entry.name);
+  } else {
+    t.img.alt = "";
+    t.zoom.onclick = null;
+  }
 }
 
 function zoomIn(src, name) { $("zoomImg").src = src; $("zoomImg").alt = name; $("zoomCap").textContent = name; openDlg("dlgZoom"); }
 
+function renderProjection(s) {
+  const activeId = s.guess?.guesserId || s.turn?.currentId;
+  const player = s.players.find((p) => p.id === (activeId || A.myId));
+  const entry = s.table.find((t) => t.holderId === player?.id);
+  const src = entry && A.imgCache.get(entry.key);
+  const mine = player?.id === A.myId;
+  const projection = $("projection");
+  const image = $("projectionImage");
+  const zoom = $("projectionZoom");
+  const key = JSON.stringify([s.epoch, s.round, player?.id, entry?.key, Boolean(src)]);
+  const changed = A.projectionKey !== key;
+
+  $("projectionLabel").lastElementChild.textContent = s.roundDone ? "Round complete" : "On screen";
+  $("projectionPlayer").textContent = mine ? "Your card" : player ? player.name : "Waiting for cards";
+  $("projectionCaption").textContent = src ? entry.name : mine ? "Hidden from you" : "Waiting for picture";
+  projection.dataset.picture = src ? "visible" : mine ? "hidden" : "pending";
+  if (changed) {
+    if (src) image.src = src; else image.removeAttribute("src");
+    image.alt = src ? entry.name : "";
+    image.classList.toggle("hidden", !src);
+    zoom.hidden = !src;
+    zoom.onclick = src ? () => zoomIn(src, entry.name) : null;
+    if (src) zoom.setAttribute("aria-label", `Enlarge projected picture of ${entry.name}`);
+    if (!reduceMotion) {
+      const frame = projection.querySelector(".projection-frame");
+      frame.classList.remove("project-in");
+      void frame.offsetWidth;
+      frame.classList.add("project-in");
+    }
+    A.projectionKey = key;
+  }
+
+  if (activeId === A.railFocusId) return;
+  A.railFocusId = activeId;
+  const active = A.tiles.get(activeId)?.root;
+  if (!active) return;
+  const rail = $("table");
+  if ($("screen-game").querySelector(".table-wrap").contains(document.activeElement)) return;
+  const { left, right } = active.getBoundingClientRect();
+  const railBox = rail.getBoundingClientRect();
+  if (left < railBox.left || right > railBox.right) {
+    rail.scrollBy({ left: left - railBox.left, behavior: "instant" });
+  }
+}
+
+function updateRailNavigation() {
+  const rail = $("table");
+  if (!rail.clientWidth) return;
+  const limit = rail.scrollWidth - rail.clientWidth;
+  $("railNav").hidden = limit < 2;
+  $("railPrev").setAttribute("aria-disabled", String(rail.scrollLeft < 2));
+  $("railNext").setAttribute("aria-disabled", String(rail.scrollLeft >= limit - 2));
+}
+
 function renderGame(s) {
   const table = $("table");
-  table.dataset.count = String(s.players.length);
+  $("railCount").textContent = `${s.players.length} ${s.players.length === 1 ? "player" : "players"}`;
   $("roundLabel").textContent = `Round ${s.round}/${s.totalRounds}`;
   const ordered = [...s.players].sort((a, b) => (a.id === A.myId ? -1 : b.id === A.myId ? 1 : 0));
   const seen = new Set();
@@ -394,6 +445,8 @@ function renderGame(s) {
   if (lights.children.length !== s.totalRounds) { lights.replaceChildren(); for (let i = 0; i < s.totalRounds; i++) lights.appendChild(el("i", "bulb")); }
   [...lights.children].forEach((b, i) => { b.classList.toggle("on", i < s.round); b.classList.toggle("now", i === s.round - 1); });
   lights.setAttribute("aria-label", `Round ${s.round} of ${s.totalRounds}`);
+  renderProjection(s);
+  updateRailNavigation();
   renderDock(s);
 }
 
@@ -435,7 +488,7 @@ function renderDock(s) {
     mark(btn("Pass", "ghost", () => send({ type: "pass" })), "i-arrow", "Pass");
   } else if (cur) {
     T(`${nameOf(s, cur)}'s turn`, "Answer their questions out loud, or tap a quick answer:");
-    ["yes", "no", "maybe"].forEach((v) => btn(v === "maybe" ? "Maybe" : v, v === "yes" ? "good" : v === "no" ? "bad" : "", () => send({ type: "react", value: v })));
+    ["yes", "no", "maybe"].forEach((v) => btn(v[0].toUpperCase() + v.slice(1), v === "yes" ? "good" : v === "no" ? "bad" : "", () => send({ type: "react", value: v })));
     if (isHost) btn("Skip turn", "ghost", () => send({ type: "pass" }));
   } else if (me && me.status === "solved") T("You got it!", `+${me.lastPoints} points. Watch the others.`);
   else if (me && me.status === "out") T("You are out", "Three wrong guesses. See you next round!");
@@ -454,11 +507,11 @@ function renderGuess(s) {
       dlg.close();
       if (document.activeElement === document.body) $("dockActions").querySelector("button")?.focus({ preventScroll: true });
     }
+    if (A.guessKey) $("guessBody").replaceChildren();
     A.guessKey = ""; A.guessActSig = "";
     return;
   }
   const g = s.guess, gp = s.players.find((p) => p.id === g.guesserId), iAm = g.guesserId === A.myId;
-  if (!dlg.open) dlg.showModal();
   if (A.guessKey !== g.guesserId) {
     A.guessKey = g.guesserId; A.guessActSig = "";
     const body = $("guessBody"); body.replaceChildren();
@@ -470,28 +523,36 @@ function renderGuess(s) {
     const entry = s.table.find((x) => x.holderId === g.guesserId), src = entry ? A.imgCache.get(entry.key) : null;
     if (!iAm && src) { const img = document.createElement("img"); img.alt = entry.name; img.src = src; photo.appendChild(img); }
     else { const c = el("div", "censor"); c.append(icon("i-eye-closed"), el("span", "", "No peeking!")); photo.appendChild(c); pol.classList.add("mine"); }
-    pol.append(photo, el("div", "caption", iAm ? "???" : entry ? entry.name : ""));
+    pol.append(photo);
     left.appendChild(pol);
     const info = el("div", "ginfo");
     info.style.setProperty("--player-accent", accent(s, gp.id));
     const h = el("h2", "gtitle", iAm ? "Your guess!" : `${gp.name} is guessing!`); h.id = "gTitle";
-    info.append(avatarEl(gp, "xl"), h);
+    info.append(h);
     if (iAm) {
       const eq = el("div", "eq"); eq.setAttribute("aria-hidden", "true"); eq.append(icon("i-mic"));
-      info.append(eq, el("p", "gsub", "Say your guess out loud in the voice call!"));
+      info.append(eq, el("p", "gsub gprompt", "Say your guess out loud."));
     } else {
-      info.append(el("p", "gsub", "The real answer is:"), el("div", "gname", entry ? entry.name : "?"));
+      info.append(el("p", "gsub", "Correct answer"), el("div", "gname", entry ? entry.name : "?"));
     }
     const dots = el("div", "dots"); dots.id = "gDots"; dots.setAttribute("role", "img");
-    const vi = el("p", "gsub"); vi.id = "gVotes";
+    const vi = el("p", "gsub"); vi.id = "gVotes"; vi.setAttribute("role", "status"); vi.tabIndex = -1;
     const acts = el("div", "gactions"); acts.id = "gActs";
     info.append(dots, vi, acts);
     stage.append(left, info); body.appendChild(stage);
   }
-  const dots = $("gDots"); dots.replaceChildren();
-  for (let i = 0; i < g.needed; i++) dots.appendChild(el("i", i < g.yes ? "y" : i < g.yes + g.no ? "n" : ""));
-  dots.setAttribute("aria-label", `${g.yes} yes, ${g.no} no, ${g.needed} voters`);
-  $("gVotes").textContent = iAm ? `${g.yes + g.no} of ${g.needed} votes in. More than half must say yes.` : g.myVote === null ? "More than half must vote yes for it to count." : `You voted ${g.myVote ? "yes" : "no"}. Waiting for the others…`;
+  if (!dlg.open) dlg.showModal();
+  const dots = $("gDots");
+  const tallyLabel = `${g.yes} correct, ${g.no} wrong, ${g.needed} voters`;
+  if (dots.getAttribute("aria-label") !== tallyLabel) {
+    dots.replaceChildren();
+    for (let i = 0; i < g.needed; i++) dots.appendChild(el("i", i < g.yes ? "y" : i < g.yes + g.no ? "n" : ""));
+    dots.setAttribute("aria-label", tallyLabel);
+  }
+  const votes = $("gVotes");
+  const tally = `${g.yes + g.no} of ${g.needed} votes in.`;
+  const receipt = !iAm && g.myVote !== null ? `You voted ${g.myVote ? "Correct" : "Wrong"}. ` : "";
+  if (votes.textContent !== receipt + tally) votes.textContent = receipt + tally;
   const sig = `${iAm}|${g.myVote}`;
   if (sig !== A.guessActSig) {
     A.guessActSig = sig;
@@ -502,7 +563,7 @@ function renderGuess(s) {
       mark(b("Correct", "good", () => send({ type: "vote", value: true }), g.myVote !== null), "i-check", "Correct");
       mark(b("Wrong", "bad", () => send({ type: "vote", value: false }), g.myVote !== null), "i-cross", "Wrong");
     }
-    acts.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
+    (acts.querySelector("button:not(:disabled)") || votes).focus({ preventScroll: true });
   }
 }
 
@@ -704,6 +765,20 @@ function onState(s) {
   const keys = new Set(s.table.map((t) => t.key));
   for (const k of [...A.imgCache.keys()]) if (!keys.has(k)) A.imgCache.delete(k);
 
+  const changedRound = A.prev && (A.prev.epoch !== s.epoch || A.prev.round !== s.round || A.prev.phase !== s.phase);
+  if (changedRound) {
+    const zoom = $("dlgZoom");
+    if (zoom.open) zoom.close();
+    $("zoomImg").removeAttribute("src");
+    if (s.phase !== "ROUND") {
+      $("table").replaceChildren();
+      A.tiles.clear();
+      A.projectionKey = "";
+      A.railFocusId = null;
+      $("projectionImage").removeAttribute("src");
+      $("projectionZoom").onclick = null;
+    }
+  }
   const screen = s.phase === "LOBBY" ? "lobby" : s.phase === "ROUND" ? "game" : "results";
   showScreen(screen);
   if (screen === "lobby") { if (A.prev && A.prev.phase !== "LOBBY") resetSlots(); renderLobby(s); }
@@ -814,9 +889,21 @@ function bindUI() {
   });
   document.querySelectorAll("[data-close]").forEach((b) => { b.onclick = () => closeDlg(b.closest("dialog")); });
   document.querySelectorAll("dialog").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d && d.id !== "dlgGuess") closeDlg(d); }));
+  $("dlgZoom").addEventListener("close", () => {
+    if (!$("dlgZoom").open) $("zoomImg").removeAttribute("src");
+  });
   $("dlgGuess").addEventListener("cancel", (e) => e.preventDefault()); // cannot be skipped with Esc
   $("howBtn").onclick = $("hudHow").onclick = () => openDlg("dlgHow");
   $("setBtn").onclick = $("hudSet").onclick = () => openDlg("dlgSettings");
+  const rail = $("table");
+  rail.addEventListener("scroll", updateRailNavigation, { passive: true });
+  new ResizeObserver(updateRailNavigation).observe(rail);
+  for (const [id, direction] of [["railPrev", -1], ["railNext", 1]]) {
+    $(id).onclick = () => {
+      if ($(id).getAttribute("aria-disabled") === "true") return;
+      rail.scrollBy({ left: rail.clientWidth * .72 * direction, behavior: reduceMotion ? "instant" : "smooth" });
+    };
+  }
   $("playBtn").onclick = joinLobby;
   $("startBtn").onclick = () => send({ type: "start" });
   $("netBtn").onclick = () => { A.retry = 0; A.fatal = false; $("net").classList.remove("static"); $("netBtn").textContent = "Retry now"; connect(); };
@@ -836,7 +923,6 @@ function bindUI() {
   $("muteChk").onchange = (e) => { audio.setMuted(e.target.checked); setMuteIcon(); };
   $("muteBtn").onclick = () => { audio.setMuted(!audio.state.muted); setMuteIcon(); };
   setMuteIcon();
-  initMascot();
 }
 
 async function start() {

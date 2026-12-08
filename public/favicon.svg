@@ -1,9 +1,9 @@
-﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect x="4" y="4" width="56" height="56" rx="14" fill="#ddf67a" stroke="#131522" stroke-width="4"/>
-  <ellipse cx="23" cy="28" rx="9" ry="10" fill="#f7f2e5" stroke="#131522" stroke-width="2"/>
-  <ellipse cx="41" cy="28" rx="9" ry="10" fill="#f7f2e5" stroke="#131522" stroke-width="2"/>
-  <circle cx="25" cy="28" r="4" fill="#131522"/>
-  <circle cx="43" cy="28" r="4" fill="#131522"/>
-  <rect x="13" y="35" width="38" height="12" rx="3" fill="#131522"/>
-  <path d="M23 41h4m3 0h4m3 0h4" stroke="#ddf67a" stroke-width="2" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    :root { --ink:#100d0c; --red:#a52b23; --amber:#f3c880; }
+  </style>
+  <rect x="2" y="2" width="60" height="60" rx="8" fill="var(--red)"/>
+  <path d="M2 22h60v20H2z" fill="var(--ink)"/>
+  <path d="M13 32c9-12 29-12 38 0-9 12-29 12-38 0Z" fill="none" stroke="var(--amber)" stroke-width="3"/>
+  <circle cx="32" cy="32" r="5" fill="var(--amber)"/>
 </svg>

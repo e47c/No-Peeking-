@@ -48,9 +48,8 @@ const densityScale = () =>
   Math.max(0.18, Math.min(1, (window.innerWidth * window.innerHeight) / REFERENCE_AREA));
 
 const PALETTES = {
-  party: ["#ddf67a", "#c5b4ff", "#f7f2e5", "#a8ebc8"],
-  // The winner moment is gold, so the confetti agrees with it instead of competing.
-  gold: ["#ddf67a", "#f7f2e5", "#c5b4ff"],
+  party: ["--accent", "--action-cue", "--text", "--success"],
+  gold: ["--accent", "--paper", "--text"],
 };
 
 export function confetti(ms = 2500, count = 140, palette = "party", sides = false) {
@@ -62,7 +61,8 @@ export function confetti(ms = 2500, count = 140, palette = "party", sides = fals
     cv.width = window.innerWidth;
     cv.height = window.innerHeight;
   }
-  const colors = PALETTES[palette] || PALETTES.party;
+  const theme = getComputedStyle(document.documentElement);
+  const colors = (PALETTES[palette] || PALETTES.party).map((token) => theme.getPropertyValue(token).trim());
   // With `sides`, pieces fall down the outer thirds only and leave a clear corridor
   // through the middle. The winner's name lives in that corridor, and a celebration
   // that hides the thing being celebrated is just weather.

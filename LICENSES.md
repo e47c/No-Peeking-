@@ -1,8 +1,8 @@
-﻿# Bundled fonts
+# Bundled fonts
 
-| Font | Bundled files | License and source |
+| Font | Bundled WOFF2 subsets | License |
 | --- | --- | --- |
-| Barlow Condensed ExtraBold | `public/fonts/barlow-condensed-800.woff2` (Latin) | SIL Open Font License 1.1. [Fontsource package](https://www.npmjs.com/package/@fontsource/barlow-condensed) v5.3.1. [License text](public/fonts/OFL-Barlow-Condensed.txt). |
-| DM Sans Variable | `public/fonts/dm-sans-latin.woff2` and `public/fonts/dm-sans-latin-ext.woff2` | SIL Open Font License 1.1. [Fontsource package](https://www.npmjs.com/package/@fontsource-variable/dm-sans) v5.3.1. [License text](public/fonts/OFL-DM-Sans.txt). |
+| Dela Gothic One Regular | Latin, Latin Extended | SIL Open Font License 1.1. [Fontsource 5.3.1](https://www.npmjs.com/package/@fontsource/dela-gothic-one/v/5.3.1). [License text](public/fonts/OFL-Dela-Gothic-One.txt). |
+| Space Grotesk Variable | Latin, Latin Extended | SIL Open Font License 1.1. [Fontsource 5.3.1](https://www.npmjs.com/package/@fontsource-variable/space-grotesk/v/5.3.1). [License text](public/fonts/OFL-Space-Grotesk.txt). |
 
-The three WOFF2 subsets total 77,624 bytes. The browser uses system fallbacks for scripts outside these subsets.
+The four subsets total 64,140 bytes. The menu's projector artwork was generated for this project.

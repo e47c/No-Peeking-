@@ -89,7 +89,7 @@ table of every effect, so you can also just read it to see what changed.
 - [Design system and screenshot audit](DESIGN.md)
 - [Font licenses](LICENSES.md), [sound credits](public/audio/CREDITS.md), and the [measured level table](AUDIO-LEVELS.md)
 - Run `npm run sound-lab`, then open `http://127.0.0.1:5173/sound-lab.html`. Use the URL Vite prints if it chooses another port. Each cue has a number. The sound lab is served by Vite during local development.
-- Run `npm run build:cloudflare` and then `npm run screenshots:design -- after` to capture 31 UI states at each of the three target viewports. The driver saves PNGs and layout measurements under `screenshots/after/`.
+- Run `npm run build:cloudflare` and then `npm run screenshots:design -- screening-room` to capture 33 UI states at 1440 x 900, 1280 x 720, 960 x 540, and 390 x 844 with mobile touch emulation. The driver saves PNGs and layout checks under `screenshots/screening-room/`.
 
 ## Looking at the design without Discord
 

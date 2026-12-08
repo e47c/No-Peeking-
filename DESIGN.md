@@ -1,33 +1,37 @@
-﻿# No Peeking! design system
+# No Peeking! design system
 
-## Baseline audit
+## The Screening Room
 
-The menu spends most of the short Discord panel on the mascot and title, pushing Play below the fold. The mobile lobby puts its player list above the upload task, and the fixed credits can cover cards. The table dock overlays cards. The reveal stage uses large effects and moves the standings out of the first view. Rotated panels, saturated stripes, glow, shadows and handwritten captions compete for attention. Some buttons are under 44 CSS pixels. System fonts and emoji differ across devices.
+**Visual Thesis**. A full-bleed analog screening room with black lacquer, warm projector light and a red mechanical shutter at the center of play.
 
-The prompt contained example preferences and no accessible reference attachments. The running game is the baseline. The example games guided interaction hierarchy and tone.
+**Content Plan**. The menu leads with the name, core rule and Play. The lobby puts a three-frame upload strip before the roster on narrow screens. During play, the focal portrait shows the person taking a turn, with the film rail and action dock below. Results lead with the winner, then standings and replay.
 
-## Directions considered
+**Interaction Thesis**. The shutter opens on a visible portrait. The contact sheet follows the turn and can be scrolled, swiped, or navigated with the keyboard. The voting slot fills as choices arrive and confirms each player's vote. Reduced motion keeps the same information and actions with static transitions.
 
-- **After Hours** uses ink and cream, punchy condensed type, a lime action color, and a two-eye card mark. It feels like a late-night party show and keeps the table legible during a voice call.
-- **Print Club** uses off-white paper, vermilion stamps and editorial type. It makes the uploaded images feel collectible, but gives less separation from Discord's busy surroundings.
-- **Signal Room** uses deep navy, blue circuitry and restrained technical type. It suits hidden information and feels calmer, but it makes a casual party lobby feel more like a tool.
+## Design tokens
 
-**Selected** After Hours. Jackbox-style immediacy fits a voice call and Gartic Phone's plain language fits first-time players. The peeking eyes keep the joke specific to this game.
+The source is [styles/tokens.css](styles/tokens.css).
 
-## Tokens
+| Role | Values and usage |
+| --- | --- |
+| Surfaces | Lacquer `#100d0c`, recess `#1d1613`, raised `#2b211c`, and film stock `#f0dfbc` |
+| Text | Cream `#f7ebdd`, secondary `#c5b4a3`, muted `#a99787` |
+| State | Vermilion `#a52b23` for primary actions, amber `#f3c880` for the active rail marker, green `#a8d3b0` for success, salmon `#ff9b91` for danger |
+| Typography | Dela Gothic One for headings and Space Grotesk for controls, names and tabular scores. 12, 14, 16, 18, 24 and 32 CSS px steps plus responsive display sizes. |
+| Geometry | 4 px spacing base, 2/4/8/12 px corners, 44 px minimum controls, safe-area insets |
+| Depth | One projector field, shallow shadows, blacked-out modal backdrop |
+| Motion | 90/160/240 ms feedback and transitions, 520 ms shutter reveal. System reduced motion suppresses movement and particles. |
 
-- Ink `#131522`, surface `#1b1e2d`, raised `#25293a`, line `#3a3f55`, text `#f5f2ff`, muted `#b6bbd1`, paper `#f7f2e5`. Lime `#ddf67a` marks the primary action, lilac `#c5b4ff` marks active turns, mint `#a8ebc8` success, and rose `#ffb4be` danger.
-- Barlow Condensed 800 is for headings and the logo. DM Sans 400–800 is for instructions, controls, names and numbers. The type scale is 12, 14, 16, 20, 28, 40 and responsive hero display.
-- Space follows 4, 8, 12, 16, 24, 32 and 48 px. Components use 8, 12 or 18 px radii, one border and shallow elevation. Buttons and other pointer targets are at least 44 px.
-- Primary buttons use filled lime. Secondary buttons use the raised surface. Ghost buttons use an outline. Success and danger always pair color with a word or symbol. Keyboard focus uses a visible lilac or deep violet ring.
-- Game cards share one structure. The portrait is the content, the header identifies its holder, and the bottom carries the character name or censor state. The dock sits in its own layout row. Dense tables scroll independently with actions available.
-- Motion uses 160 ms feedback, 220 ms transition, and brief reveals. Reduced motion removes movement and particles while retaining every textual state.
-- Sound uses recorded wood and card-like contact with D-major-pentatonic resonance. The recorded attacks give the cues texture, while short pitch contours distinguish success, mistakes and turn changes. Quiet music leaves room for speech.
+Reference contrast ratios are 16.5:1 for cream on lacquer, 6.0:1 for cream on the primary button, and 5.6:1 for muted text on the raised surface.
 
-## Screenshot passes
+## Components and behavior
 
-1. The first build moved uploads ahead of the roster on phones and put the dock in its own row. In the 960 × 540 results screenshot, the replay button still fell below the fold. A dismissed join error also lingered over the next lobby.
-2. The second build split the winner and standings into columns at desktop sizes, put all three podium entries on one line on phones, and cleared stale join notices. The new screenshots showed clear replay controls. The six-player table still relied on dimming to signal an offline player, and the last guess result disappeared with the animation.
-3. The final build labels offline cards and keeps the last guess result in the action dock. It also includes the final MP3 mixes, bundled fonts and numbered sound lab.
+- Use the vermilion button for the current primary action. Use outlined controls for supporting actions and named Correct/Wrong states for votes.
+- Keep the projected subject and rail synchronized with the server. Use only the server's recipient-specific table as the source of pictures. The shutter has no image behind it on the holder's turn.
+- Put the dock in its own layout row. Keep the film rail horizontal so a larger roster takes no extra vertical space.
+- Show aggregate votes in the voting slot, with a text receipt on the voter's device. Keep voting and supporting dialogs keyboard reachable.
+- Ambient audio and recorded cues use the existing wood-and-card mix. [Audio credits](public/audio/CREDITS.md)
 
-The screenshot driver feeds explicit edge states into the actual browser UI. The multiplayer tests use real server rooms and WebSockets to verify game rules and hidden-card privacy separately.
+## Browser review
+
+The generated screenshot set lives in `screenshots/screening-room/`. It includes the standalone-sized desktop, small Discord panel, and mobile touch layouts. The state fixture covers empty, loading, error, offline, solved, ties and reconnects. The multiplayer suite drives the normal UI through the server and checks WebSocket frames for hidden-card privacy.

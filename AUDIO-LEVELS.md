@@ -2,7 +2,7 @@
 
 Chromium offline Web Audio render through the shipped mix at 75% volume. Peak and active RMS are linear full-scale amplitudes. Duration is the last sample above −54 dBFS. Each row is a decoded MP3 cue. Peak 1.0 is clipping.
 
-Bundled audio **521,358 bytes**, fonts **77,624 bytes**, and the production asset set **848,406 bytes**.
+Bundled audio **521,358 bytes**, fonts **64,140 bytes**, and the production asset set **904,070 bytes**.
 
 | # | Cue | Peak | RMS | Duration (s) | Clipped |
 | --- | --- | --- | --- | --- | --- |
@@ -35,7 +35,7 @@ Bundled audio **521,358 bytes**, fonts **77,624 bytes**, and the production asse
 | 27 | tick | 0.0097 | 0.0038 | 0.070 | No |
 | 28 | thud | 0.0497 | 0.0248 | 0.232 | No |
 | 29 | win | 0.1876 | 0.0339 | 1.466 | No |
-| 30 | menu | 0.0283 | 0.0074 | 15.815 | No |
-| 31 | lobby | 0.0256 | 0.0069 | 15.764 | No |
-| 32 | round | 0.0180 | 0.0047 | 15.706 | No |
-| 33 | results | 0.0290 | 0.0074 | 15.814 | No |
+| 30 | menu | 0.0278 | 0.0075 | 15.787 | No |
+| 31 | lobby | 0.0255 | 0.0068 | 15.788 | No |
+| 32 | round | 0.0181 | 0.0047 | 15.732 | No |
+| 33 | results | 0.0305 | 0.0075 | 15.814 | No |

@@ -5,8 +5,8 @@ Run the Node tests with `npm test` and the local Worker tests with `npm run test
 ## Presentation checks
 
 - `npm run test:presentation` decodes all 29 effects and four music moods, measures them through the shipped Web Audio mix, checks the asset budgets, and exercises the numbered development sound lab. See the [level table](AUDIO-LEVELS.md).
-- The multiplayer browser test uses all three target sizes. One player activates game controls with Enter and opens the native file picker by keyboard. Another uses reduced motion. JPEG fixtures are supplied to the picker by the test runner. The test plays three rounds and a rematch and inspects actual WebSocket frames for the hidden-card rule.
-- The screenshot matrix covers 31 states each at 1280 × 720, 960 × 540 and 390 × 844. The final captures had no horizontal overflow, action dock overlap, visible undersized buttons, or off-origin asset requests. The dense table and lobby roster are independently scrollable. Checked text color pairs ranged from 6.54:1 to 16.43:1.
+- The multiplayer browser test uses desktop, Discord panel, and mobile touch viewports. One player activates game controls and opens the file picker by keyboard. Another uses reduced motion. The test plays three rounds and a rematch. It checks the projected and dealt cards, the guesser and voter views, vote receipts, image removal at game end, and the actual WebSocket frames for hidden-card privacy.
+- The screenshot matrix covers 33 states each at 1440 x 900, 1280 x 720, 960 x 540, and 390 x 844. The driver checks horizontal overflow, dock overlap, visible button sizes, script errors, and off-origin requests. It also exercises keyboard and button scrolling on the film rail.
 - Real Discord sign-in and play, a physical phone's web view and performance, screen-reader behavior, and the mix on real speakers and headphones remain manual checks for this design.
 
 ```
@@ -27,7 +27,7 @@ both make a promise about it.
 | Checked | How |
 |---|---|
 | Every dealt card shows the picture its owner uploaded | the rendered card's pixels are sampled in a real browser and compared with the colour that player uploaded for that round |
-| You are never shown the card you are holding | the card is censored in the page, has no image, and its caption reads `???` |
+| You are never shown the card you are holding | the card is censored in the page, has no image, and the caption reads `Hidden from you`, and the projector shows its shutter |
 | Your card is never even sent to your browser | every WebSocket frame the browser received is scanned, each picture in it is decoded, and the held card's picture must not be among them |
 | You see your card once you solve it, or are out | the reveal is checked against the real owner's picture |
 | Pictures are deleted when the round ends | read back out of the server's own memory |

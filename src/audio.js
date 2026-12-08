@@ -1,5 +1,6 @@
 // ===== NO PEEKING! sound design =====
-// Everything is synthesized (no files). Three ideas hold the set together:
+// The main mix uses bundled recordings. The synthesized voices are the fallback
+// while files decode or when an audio file is unavailable.
 //
 //   1. One key. D major pentatonic, so any two sounds that overlap still agree.
 //   2. One room. Every voice sends a little signal into the same short reverb, which is
@@ -9,6 +10,8 @@
 //
 // Voices: mallet (marimba), glass (FM bell), horn (filtered brass), thump, swish, brush
 // roll, shimmer and applause. Volume, music and mute are remembered per device.
+import { effectCues, bedCues } from "./audio-cues.js";
+
 const KEY = "np_audio_v2";
 const st = { vol: 0.75, music: true, muted: false };
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch {}
@@ -16,9 +19,42 @@ const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } c
 
 let ctx = null, master = null, sfxBus = null, musicBus = null, musicIn = null;
 let fxSend = null, duckGain = null, nbuf = null, rendering = false;
+const recordings = new Map();
+const downloads = new Map();
+const bedsOn = new Set(Object.keys(bedCues));
 const D4 = 293.66;
 const nt = (semi) => D4 * Math.pow(2, semi / 12); // semitones above D4
 const now = () => ctx.currentTime;
+
+function loadRecording(context, file) {
+  if (!downloads.has(file)) {
+    const task = fetch(`/audio/${file}.mp3`)
+      .then((response) => {
+        if (!response.ok) throw new Error("Audio unavailable");
+        return response.arrayBuffer();
+      })
+      .then((bytes) => context.decodeAudioData(bytes))
+      .then((buffer) => { recordings.set(file, buffer); return buffer; })
+      .catch(() => null);
+    downloads.set(file, task);
+  }
+  return downloads.get(file);
+}
+
+function recordedEffect(name, arg) {
+  if (name !== "react") return name;
+  return { yes: "reactYes", no: "reactNo", maybe: "reactMaybe" }[arg] || "reactMaybe";
+}
+
+function playRecording(file, segment, output) {
+  const buffer = recordings.get(file);
+  if (!buffer || !segment) return false;
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(output);
+  source.start(now(), ...segment);
+  return true;
+}
 
 function apply(instant) {
   if (!ctx) return;
@@ -113,6 +149,7 @@ export const audio = {
         if (!AC) return;
         buildGraph(new AC());
         apply(true);
+        loadRecording(ctx, "foley");
       }
       if (ctx.state === "suspended") ctx.resume().then(() => music.refresh()).catch(() => {});
       else music.refresh();
@@ -457,7 +494,13 @@ function gated(name, fn) {
       if (t - (lastAt.get(name) || -1e9) < g) return;
       lastAt.set(name, t);
     }
-    try { fn(...a); } catch {}
+    try {
+      const cue = recordedEffect(name, a[0]);
+      if (!playRecording("foley", effectCues[cue], sfxBus)) { fn(...a); return; }
+      if (["play", "allReady", "intro", "yourTurn", "correct", "roundEnd", "drumroll", "win"].includes(name)) {
+        duck(name === "win" ? .24 : .45, effectCues[cue][1]);
+      }
+    } catch { try { fn(...a); } catch {} }
   };
 }
 
@@ -476,14 +519,35 @@ const LEVEL = { menu: 0.042, lobby: 0.034, round: 0.016, results: 0.05 };
 const GAPS = { menu: [5, 10], lobby: [6, 12], round: [11, 20], results: [4, 8] };
 
 export const music = {
-  mode: "off", pad: null, pluck: null, chordTimer: null, idx: 0,
+  mode: "off", pad: null, pluck: null, chordTimer: null, idx: 0, bed: null, requested: false,
   set(m) { this.mode = m; this.refresh(); },
   refresh() {
     if (!ctx || ctx.state !== "running") return;
-    if (this.mode === "off" || !st.music) { this.stopAll(); return; }
+    if (!bedsOn.has(this.mode) || !st.music) { this.stopAll(); return; }
+    if (recordings.has("beds")) { this.startBed(); return; }
+    if (!this.requested) {
+      this.requested = true;
+      loadRecording(ctx, "beds").then((buffer) => { if (buffer) this.refresh(); });
+    }
     this.startPad();
     this.pad.gain.gain.setTargetAtTime(LEVEL[this.mode] || 0.04, now(), 0.8);
     this.schedulePluck();
+  },
+  startBed() {
+    if (this.bed?.mode === this.mode) return;
+    this.stopAll();
+    const [offset, duration] = bedCues[this.mode];
+    const source = ctx.createBufferSource(), gain = ctx.createGain();
+    source.buffer = recordings.get("beds");
+    source.loop = true;
+    source.loopStart = offset;
+    source.loopEnd = offset + duration;
+    gain.gain.setValueAtTime(0, now());
+    gain.gain.linearRampToValueAtTime(1, now() + .32);
+    source.connect(gain);
+    gain.connect(musicIn);
+    source.start(now(), offset);
+    this.bed = { mode: this.mode, source, gain };
   },
   startPad() {
     if (this.pad) return;
@@ -526,6 +590,12 @@ export const music = {
     this.pluck = setTimeout(go, 2500);
   },
   stopAll() {
+    if (this.bed) {
+      const { source, gain } = this.bed;
+      this.bed = null;
+      gain.gain.setTargetAtTime(0, now(), .05);
+      source.stop(now() + .28);
+    }
     if (this.pluck) { clearTimeout(this.pluck); this.pluck = null; }
     if (this.pad && ctx) {
       const p = this.pad; this.pad = null;
@@ -543,17 +613,23 @@ export const music = {
 // notices first and the two things a screenshot cannot show, so they get measured
 // instead. main.js only exposes this when the game is run with ?np_dev=, so it is not
 // reachable in the Discord activity.
-export async function measureSfx(name, seconds = 4, arg) {
+export async function measureSfx(name, seconds = 4, arg, sampled = false) {
   const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  if (!OC || !SFX[name]) return null;
+  const bed = sampled && bedsOn.has(name);
+  const sampledCue = sampled && (bed ? bedCues[name] : effectCues[recordedEffect(name, arg)]);
+  if (!OC || (sampled ? !sampledCue : !SFX[name])) return null;
+  const offline = new OC(2, Math.ceil(44100 * seconds), 44100);
+  const file = bed ? "beds" : "foley";
+  if (sampled && !await loadRecording(offline, file)) return null;
   const keep = { ctx, master, sfxBus, musicBus, musicIn, fxSend, duckGain, nbuf };
   const keepVol = st.vol, keepMuted = st.muted;
   try {
     rendering = true;
     st.vol = 0.75; st.muted = false;  // the shipped defaults, so numbers are comparable
-    buildGraph(new OC(2, Math.ceil(44100 * seconds), 44100));
+    buildGraph(offline);
     apply(true);
-    SFX[name](arg);
+    if (sampled) playRecording(file, sampledCue, bed ? musicIn : sfxBus);
+    else SFX[name](arg);
     const buf = await ctx.startRendering();
     const sr = buf.sampleRate;
     const L = buf.getChannelData(0);

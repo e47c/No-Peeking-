@@ -69,6 +69,7 @@ npm run test:cloudflare # Worker routing, room isolation, reconnects, and browse
 npm run test:server   # game rules, over a real server and real WebSockets
 npm run test:browser  # a full game in a real browser, three players
 npm run test:audio    # every sound effect measured: level, balance, harshness
+npm run test:presentation # decoded MP3 mix, asset budgets, and the local sound lab
 ```
 
 The browser tests need Chromium once: `npx playwright install chromium`.
@@ -82,6 +83,13 @@ audio context and measures it. Whether a sound is *pleasant* needs ears, and the
 in `TEST-REPORT.md` covers that, but three things it must be are numbers: nothing clips,
 the set is balanced so no effect drowns its neighbours, and nothing is harsh. It prints a
 table of every effect, so you can also just read it to see what changed.
+
+## Design and sound tools
+
+- [Design system and screenshot audit](DESIGN.md)
+- [Font licenses](LICENSES.md), [sound credits](public/audio/CREDITS.md), and the [measured level table](AUDIO-LEVELS.md)
+- Run `npm run sound-lab`, then open `http://127.0.0.1:5173/sound-lab.html`. Use the URL Vite prints if it chooses another port. Each cue has a number. The sound lab is served by Vite during local development.
+- Run `npm run build:cloudflare` and then `npm run screenshots:design -- after` to capture 31 UI states at each of the three target viewports. The driver saves PNGs and layout measurements under `screenshots/after/`.
 
 ## Looking at the design without Discord
 

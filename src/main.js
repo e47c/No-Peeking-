@@ -21,6 +21,16 @@ function icon(id, cls) {
   return s;
 }
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function mark(node, symbol, text) {
+  node.replaceChildren(icon(symbol), document.createTextNode(text));
+  return node;
+}
+function scoreNode(tag, cls, points) { const node = el(tag, cls); score(node, points); return node; }
+function score(node, points) {
+  mark(node, "i-star", String(points));
+  node.setAttribute("aria-label", `${points} ${points === 1 ? "point" : "points"}`);
+}
+
 const ACCENTS = ["#ff4a2e", "#ffcf33", "#1fc6b4", "#ff8bd0", "#7aa8ff", "#a5e05a", "#c79bff", "#ff9d3d"];
 // Reading a very large file into memory can crash a phone browser, so refuse it up front.
 const MAX_PICK_BYTES = 25 * 1024 * 1024;
@@ -53,15 +63,11 @@ function toast(msg, kind = "") {
 }
 
 function setAvatar(box, p) {
-  const key = (p.avatar || "") + "|" + (p.name || "")[0];
-  if (box.dataset.key === key) return;
-  box.dataset.key = key;
-  box.replaceChildren();
-  if (p.avatar) {
-    const img = document.createElement("img");
-    img.alt = ""; img.src = `https://cdn.discordapp.com/avatars/${p.id}/${p.avatar}.png?size=256`;
-    box.appendChild(img);
-  } else box.textContent = (p.name || "?")[0].toUpperCase();
+  const name = (p.name || "?").trim();
+  if (box.dataset.key === name) return;
+  box.dataset.key = name;
+  box.textContent = Array.from(name)[0]?.toUpperCase() || "?";
+  box.setAttribute("aria-hidden", "true");
 }
 function avatarEl(p, size = "") { const a = el("div", "avatar " + size); setAvatar(a, p); return a; }
 
@@ -88,8 +94,12 @@ function showScreen(name) {
   $("hud").classList.toggle("hidden", name === "loading");
   $("dock").classList.toggle("hidden", name !== "game");
   $("roundLights").classList.toggle("hidden", name !== "game");
+  $("roundLabel").classList.toggle("hidden", name !== "game");
   music.set(MUSIC_BY_SCREEN[name] || "off");
   window.scrollTo(0, 0);
+  document.querySelector("main").scrollTop = 0;
+  n.tabIndex = -1;
+  n.focus({ preventScroll: true });
 }
 
 // ---------- menu ----------
@@ -161,7 +171,7 @@ function onUploaded(i) {
   A.confirmed[i] = A.pendingName[i]; A.autoTried[i] = false;
   f.save.disabled = false;
   f.card.classList.remove("thud"); void f.card.offsetWidth; f.card.classList.add("thud");
-  setMsg(i, "Locked in ✓", "ok"); sfx.save(); announce(`Card ${i + 1} locked in`);
+  setMsg(i, "Locked in", "ok"); sfx.save(); announce(`Card ${i + 1} locked in`);
 }
 
 function buildSlots(count) {
@@ -177,7 +187,7 @@ function buildSlots(count) {
     const img = document.createElement("img"); img.alt = ""; img.className = "hidden";
     const ph = el("div", "ph"); ph.append(icon("i-camera"), el("span", "", "Add a picture"), el("small", "", "tap or drop one here"));
     const bz = el("div", "busy hidden"); bz.appendChild(el("span", "spinner"));
-    drop.append(file, img, ph, bz, el("div", "lockstamp", "Locked"));
+    drop.append(file, img, ph, bz, mark(el("div", "lockstamp"), "i-check", "Locked"));
 
     const name = document.createElement("input");
     name.type = "text"; name.className = "caption-in"; name.maxLength = 30; name.placeholder = "Who is it?";
@@ -257,7 +267,7 @@ function renderLobby(s) {
       who.append(el("div", "pname"), el("div", "role"), el("div", "bulbs"));
       A.roster.set(p.id, li);
     }
-    li.style.setProperty("--accent", accent(s, p.id));
+    li.style.setProperty("--player-accent", accent(s, p.id));
     setAvatar(li.querySelector(".avatar"), p);
     li.querySelector(".pname").textContent = p.id === A.myId ? `${p.name} (you)` : p.name;
     const role = li.querySelector(".role");
@@ -268,6 +278,7 @@ function renderLobby(s) {
     [...bulbs.children].forEach((b, k) => b.classList.toggle("on", k < p.uploaded));
     li.classList.toggle("ready-on", p.uploaded >= s.cardsPerPlayer);
     li.classList.toggle("offline", !p.online);
+    li.querySelector(".ready").textContent = p.online ? "Ready" : "Offline";
     li.setAttribute("aria-label", `${p.name}, ${p.uploaded} of ${s.cardsPerPlayer} cards ready`);
     if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] || null);
     seen.add(p.id);
@@ -283,6 +294,7 @@ function renderLobby(s) {
 
   buildSlots(s.cardsPerPlayer);
   updateSlots(s);
+  $("cardCount").textContent = `${s.you.slots.filter((slot) => slot.saved).length}/${s.cardsPerPlayer} ready`;
 
   const isHost = s.hostId === A.myId, ready = isAllReady(s);
   const btn = $("startBtn");
@@ -310,7 +322,7 @@ function buildTile() {
   const img = document.createElement("img"); img.className = "hidden"; img.alt = "";
   const wait = el("div", "dealph hidden");
   const censor = el("div", "censor"); censor.append(icon("i-eye-closed"), el("span", "", "No peeking!"));
-  const zoom = el("button", "zoombtn"); zoom.type = "button"; zoom.hidden = true;
+  const zoom = el("button", "zoombtn"); zoom.type = "button"; zoom.hidden = true; zoom.append(icon("i-zoom"));
   const stamp = el("div", "stamp");
   photo.append(img, wait, censor, zoom, stamp);
   const cap = el("div", "caption"), bubbles = el("div", "bubbles");
@@ -325,12 +337,16 @@ function updateTile(t, p, s, idx) {
   const src = entry ? A.imgCache.get(entry.key) : null;
   const r = t.root;
   r.dataset.player = p.id; // lets the browser tests find a specific player's card
-  r.style.setProperty("--accent", accent(s, p.id));
+  r.style.setProperty("--player-accent", accent(s, p.id));
   r.style.setProperty("--i", idx);
   setAvatar(t.av, p);
-  t.nm.textContent = (p.id === s.hostId ? "★ " : "") + (mine ? `${p.name} (you)` : p.name);
-  const sc = `⭐ ${p.score}`;
-  if (t.sc.textContent !== sc) { const had = t.sc.textContent !== ""; t.sc.textContent = sc; if (had) { t.sc.classList.remove("bump"); void t.sc.offsetWidth; t.sc.classList.add("bump"); } }
+  const displayName = mine ? `${p.name} (you)` : p.name;
+  if (p.id === s.hostId) mark(t.nm, "i-crown", displayName);
+  else t.nm.textContent = displayName;
+  if (t.c.score !== p.score) {
+    score(t.sc, p.score);
+    t.c.score = p.score;
+  }
   [...t.lives.querySelectorAll("use")].forEach((u, i) => {
     const closed = i < p.wrong;
     u.setAttribute("href", closed ? "#i-eye-closed" : "#i-eye");
@@ -343,7 +359,7 @@ function updateTile(t, p, s, idx) {
   r.classList.toggle("solved", p.status === "solved");
   r.classList.toggle("out", p.status === "out");
   r.classList.toggle("offline", !p.online);
-  t.stamp.textContent = p.status === "solved" ? `Got it +${p.lastPoints}` : p.status === "out" ? "Out" : "";
+  t.stamp.textContent = p.status === "solved" ? `Got it +${p.lastPoints}` : p.status === "out" ? "Out" : !p.online ? "Offline" : "";
 
   if (t.c.src !== src) { t.c.src = src; if (src) t.img.src = src; else t.img.removeAttribute("src"); }
   t.img.classList.toggle("hidden", !src);
@@ -361,6 +377,8 @@ function zoomIn(src, name) { $("zoomImg").src = src; $("zoomImg").alt = name; $(
 
 function renderGame(s) {
   const table = $("table");
+  table.dataset.count = String(s.players.length);
+  $("roundLabel").textContent = `Round ${s.round}/${s.totalRounds}`;
   const ordered = [...s.players].sort((a, b) => (a.id === A.myId ? -1 : b.id === A.myId ? 1 : 0));
   const seen = new Set();
   ordered.forEach((p, i) => {
@@ -391,6 +409,9 @@ function renderDock(s) {
   const me = s.players.find((p) => p.id === A.myId);
   const isHost = s.hostId === A.myId;
   const cur = s.turn ? s.turn.currentId : null;
+  const recent = $("dockRecent");
+  recent.textContent = (s.log || "").replace(/^[\u2705\u274c]\s*/u, "");
+  recent.hidden = !recent.textContent;
   const sig = [s.round, s.roundDone, cur, me && me.status, isHost, !!s.guess, s.players.length, s.round >= s.totalRounds].join("|");
   $("dock").classList.toggle("mine", cur === A.myId && !s.roundDone && !s.guess);
   if (sig === A.dockSig) return;
@@ -398,7 +419,9 @@ function renderDock(s) {
   // The dock tells you what to do next. When that changes, show the change.
   const bar = $("dock").firstElementChild;
   if (bar && !reduceMotion) { bar.classList.remove("swap"); void bar.offsetWidth; bar.classList.add("swap"); }
-  const acts = $("dockActions"); acts.replaceChildren();
+  const acts = $("dockActions");
+  const refocus = acts.contains(document.activeElement);
+  acts.replaceChildren();
   const T = (t, sub) => { $("dockTitle").textContent = t; $("dockSub").textContent = sub || ""; };
   const btn = (label, cls, fn) => { const b = el("button", "btn " + cls, label); b.type = "button"; b.onclick = fn; acts.appendChild(b); return b; };
 
@@ -407,9 +430,9 @@ function renderDock(s) {
     T("Round complete!", isHost ? "Ready when you are." : "Waiting for the host to continue.");
     if (isHost) btn(s.round >= s.totalRounds ? "Final results" : "Next round", "primary", () => send({ type: "nextRound" }));
   } else if (cur === A.myId) {
-    T("Your turn!", "Ask a yes/no question out loud. Got a “no”? Pass the turn. Sure about it? Guess!");
+    T("Your turn!", "Ask a yes/no question out loud, then guess or pass.");
     btn("I know it!", "primary", () => send({ type: "guessStart" }));
-    btn("Pass ▸", "ghost", () => send({ type: "pass" }));
+    mark(btn("Pass", "ghost", () => send({ type: "pass" })), "i-arrow", "Pass");
   } else if (cur) {
     T(`${nameOf(s, cur)}'s turn`, "Answer their questions out loud, or tap a quick answer:");
     ["yes", "no", "maybe"].forEach((v) => btn(v === "maybe" ? "Maybe" : v, v === "yes" ? "good" : v === "no" ? "bad" : "", () => send({ type: "react", value: v })));
@@ -420,13 +443,17 @@ function renderDock(s) {
   if (isHost && !s.guess) {
     const b = btn("Back to lobby", "ghost small", () => {}); armConfirm(b, "Sure? Deletes pictures", () => send({ type: "reset" }));
   }
+  if (refocus && !s.guess) acts.querySelector("button")?.focus({ preventScroll: true });
 }
 
 // ---------- guess stage ----------
 function renderGuess(s) {
   const dlg = $("dlgGuess");
   if (!s.guess) {
-    if (dlg.open && !dlg.classList.contains("closing")) { dlg.classList.add("closing"); setTimeout(() => { if (!A.cur || !A.cur.guess) dlg.close(); dlg.classList.remove("closing"); }, 180); }
+    if (dlg.open) {
+      dlg.close();
+      if (document.activeElement === document.body) $("dockActions").querySelector("button")?.focus({ preventScroll: true });
+    }
     A.guessKey = ""; A.guessActSig = "";
     return;
   }
@@ -438,7 +465,7 @@ function renderGuess(s) {
     const stage = el("div", "gstage");
     const left = el("div", "gphoto");
     const pol = el("article", "polaroid" + (iAm ? " mine" : ""));
-    pol.style.setProperty("--accent", accent(s, gp.id));
+    pol.style.setProperty("--player-accent", accent(s, gp.id));
     const photo = el("div", "photo");
     const entry = s.table.find((x) => x.holderId === g.guesserId), src = entry ? A.imgCache.get(entry.key) : null;
     if (!iAm && src) { const img = document.createElement("img"); img.alt = entry.name; img.src = src; photo.appendChild(img); }
@@ -446,11 +473,11 @@ function renderGuess(s) {
     pol.append(photo, el("div", "caption", iAm ? "???" : entry ? entry.name : ""));
     left.appendChild(pol);
     const info = el("div", "ginfo");
-    info.style.setProperty("--accent", accent(s, gp.id));
+    info.style.setProperty("--player-accent", accent(s, gp.id));
     const h = el("h2", "gtitle", iAm ? "Your guess!" : `${gp.name} is guessing!`); h.id = "gTitle";
     info.append(avatarEl(gp, "xl"), h);
     if (iAm) {
-      const eq = el("div", "eq"); eq.setAttribute("aria-hidden", "true"); for (let i = 0; i < 5; i++) eq.appendChild(el("i"));
+      const eq = el("div", "eq"); eq.setAttribute("aria-hidden", "true"); eq.append(icon("i-mic"));
       info.append(eq, el("p", "gsub", "Say your guess out loud in the voice call!"));
     } else {
       info.append(el("p", "gsub", "The real answer is:"), el("div", "gname", entry ? entry.name : "?"));
@@ -464,14 +491,18 @@ function renderGuess(s) {
   const dots = $("gDots"); dots.replaceChildren();
   for (let i = 0; i < g.needed; i++) dots.appendChild(el("i", i < g.yes ? "y" : i < g.yes + g.no ? "n" : ""));
   dots.setAttribute("aria-label", `${g.yes} yes, ${g.no} no, ${g.needed} voters`);
-  $("gVotes").textContent = iAm ? `${g.yes + g.no} of ${g.needed} votes in. More than half must say yes.` : g.myVote === null ? "More than half must vote yes for it to count." : `You voted ${g.myVote ? "yes ✔" : "no ✖"}. Waiting for the others…`;
+  $("gVotes").textContent = iAm ? `${g.yes + g.no} of ${g.needed} votes in. More than half must say yes.` : g.myVote === null ? "More than half must vote yes for it to count." : `You voted ${g.myVote ? "yes" : "no"}. Waiting for the others…`;
   const sig = `${iAm}|${g.myVote}`;
   if (sig !== A.guessActSig) {
     A.guessActSig = sig;
     const acts = $("gActs"); acts.replaceChildren();
-    const b = (label, cls, fn, dis) => { const x = el("button", "btn " + cls, label); x.type = "button"; x.onclick = fn; x.disabled = !!dis; acts.appendChild(x); };
+    const b = (label, cls, fn, dis) => { const x = el("button", "btn " + cls, label); x.type = "button"; x.onclick = fn; x.disabled = !!dis; acts.appendChild(x); return x; };
     if (iAm) b("Cancel guess", "ghost", () => send({ type: "guessCancel" }));
-    else { b("Correct ✔", "good", () => send({ type: "vote", value: true }), g.myVote !== null); b("Wrong ✖", "bad", () => send({ type: "vote", value: false }), g.myVote !== null); }
+    else {
+      mark(b("Correct", "good", () => send({ type: "vote", value: true }), g.myVote !== null), "i-check", "Correct");
+      mark(b("Wrong", "bad", () => send({ type: "vote", value: false }), g.myVote !== null), "i-cross", "Wrong");
+    }
+    acts.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
   }
 }
 
@@ -482,23 +513,16 @@ function clearResTimers() {
 }
 const later = (ms, fn) => { A.resTimers.push(setTimeout(fn, ms)); };
 
-function countUp(el, to, fmt) {
-  if (to <= 0 || reduceMotion) { el.textContent = fmt(to); return; }
-  let n = 0; el.textContent = fmt(0);
-  const step = Math.max(1, Math.ceil(to / 12));
+function countUp(node, to) {
+  if (to <= 0 || reduceMotion) { score(node, to); return; }
+  let n = 0;
+  score(node, n);
+  const step = Math.max(1, Math.ceil(to / 6));
   const iv = setInterval(() => {
-    n = Math.min(to, n + step); el.textContent = fmt(n); sfx.tick();
+    n = Math.min(to, n + step); score(node, n); sfx.tick();
     if (n >= to) clearInterval(iv);
-  }, 85);
+  }, 65);
   A.resIntervals.push(iv);
-}
-
-// The celebration is taller than a short window, so once it is over make sure the
-// buttons underneath are actually on screen rather than below the fold.
-function revealResultActions() {
-  const el = $("resultActions");
-  if (!el) return;
-  try { el.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "nearest" }); } catch { el.scrollIntoView(); }
 }
 
 function showResultsFinal() { // everything visible at once (used for "Skip", reconnects and reduced motion)
@@ -509,8 +533,7 @@ function showResultsFinal() { // everything visible at once (used for "Skip", re
   document.querySelectorAll("#podium .pod").forEach((p) => p.classList.remove("pre"));
   ["boardTitle", "standings", "resultActions"].forEach((id) => $(id).classList.remove("pre"));
   $("skipBtn").classList.add("hidden");
-  if (card.dataset.has === "1") $("winScore").textContent = `⭐ ${card.dataset.top}`;
-  revealResultActions();
+  if (card.dataset.has === "1") score($("winScore"), Number(card.dataset.top));
 }
 
 function renderResultActions(s) {
@@ -538,7 +561,7 @@ function renderResults(s, fresh) {
     const t = [];
     if (p.hist.length && p.hist.every((h) => h > 0)) t.push("Perfect game");
     const first = p.hist.filter((h) => h === n && n > 1).length;
-    if (first) t.push(`⚡ First to guess ×${first}`);
+    if (first) t.push(`First to guess ×${first}`);
     return t;
   };
   const chips = (p, cls) => { const box = el("div", cls); p.hist.forEach((h, r) => box.appendChild(el("b", h ? "got" : "", `R${r + 1} ${h ? "+" + h : "–"}`))); return box; };
@@ -552,13 +575,13 @@ function renderResults(s, fresh) {
   // and the standings directly below it.
   $("winAvatars").replaceChildren(...winners.map((p) => {
     const a = avatarEl(p, "xl");
-    a.style.setProperty("--accent", accent(s, p.id));
+    a.style.setProperty("--player-accent", accent(s, p.id));
     return a;
   }));
   $("winAvatars").classList.toggle("many", winners.length > 1);
   $("winKicker").textContent = winners.length > 1 ? "Co-champions" : "Champion";
   $("winName").textContent = winners.map((p) => p.name).join(" & ");
-  $("winScore").textContent = `⭐ ${top}`;
+  score($("winScore"), top);
   const wc = $("winChips"); wc.replaceChildren();
   if (winners.length === 1) { wc.appendChild(chips(winners[0], "chips")); tags(winners[0]).forEach((t) => wc.appendChild(el("span", "tag", t))); }
 
@@ -566,9 +589,9 @@ function renderResults(s, fresh) {
   const pod = $("podium"); pod.replaceChildren();
   [1, 0, 2].filter((i) => sorted[i]).forEach((i) => {
     const p = sorted[i];
-    const d = el("div", `pod p${i + 1} m${Math.min(rankOf(p), 3)} pre`); d.dataset.rank = String(i + 1); d.style.setProperty("--accent", accent(s, p.id));
+    const d = el("div", `pod p${i + 1} m${Math.min(rankOf(p), 3)} pre`); d.dataset.rank = String(i + 1); d.style.setProperty("--player-accent", accent(s, p.id));
     if (winners.includes(p)) d.appendChild(icon("i-crown", "crown"));
-    const step = el("div", "step"); step.append(el("div", "rank", String(rankOf(p))), el("div", "pts", `⭐ ${p.score}`));
+    const step = el("div", "step"); step.append(el("div", "rank", String(rankOf(p))), scoreNode("div", "pts", p.score));
     d.append(avatarEl(p, "lg"), el("div", "pname", p.name), step);
     pod.appendChild(d);
   });
@@ -576,11 +599,11 @@ function renderResults(s, fresh) {
   // full standings
   const ol = $("standings"); ol.replaceChildren();
   sorted.forEach((p) => {
-    const li = el("li"); li.style.setProperty("--accent", accent(s, p.id));
+    const li = el("li"); li.style.setProperty("--player-accent", accent(s, p.id));
     if (p.id === A.myId) li.classList.add("me");
     const who = el("div", "nm"); who.append(el("span", "", p.id === A.myId ? `${p.name} (you)` : p.name));
     tags(p).forEach((t) => who.appendChild(el("span", "tag", t)));
-    li.append(el("span", "pos", String(rankOf(p))), who, chips(p, "chips"), el("span", "tot", `⭐ ${p.score}`));
+    li.append(el("span", "pos", String(rankOf(p))), who, chips(p, "chips"), scoreNode("span", "tot", p.score));
     ol.appendChild(li);
   });
 
@@ -592,32 +615,35 @@ function renderResults(s, fresh) {
   const pods = [...document.querySelectorAll("#podium .pod")];
   if (!winners.length) { // nobody scored
     $("suspense").textContent = "Nobody scored. Rematch?"; $("suspense").classList.remove("hidden"); card.classList.add("hidden");
-    showResultsFinal(); $("suspense").classList.remove("hidden"); if (fresh) sfx.roundEnd(); return;
+    showResultsFinal(); $("suspense").classList.remove("hidden");
+    if (fresh) { sfx.roundEnd(); announce("Game over. Nobody scored."); }
+    return;
   }
   $("suspense").textContent = "And the winner is…";
-  if (!fresh || reduceMotion) { showResultsFinal(); if (fresh) { sfx.win(); confetti(2500, 60); } return; }
-
   const winText = `${winners.map((p) => p.name).join(" and ")} ${winners.length > 1 ? "win" : "wins"} with ${top} ${top === 1 ? "point" : "points"}`;
+  if (!fresh || reduceMotion) {
+    showResultsFinal();
+    if (fresh) { sfx.win(); announce(winText); }
+    return;
+  }
   card.classList.add("hidden"); $("suspense").classList.remove("hidden");
   pods.forEach((p) => p.classList.add("pre"));
   ["boardTitle", "standings", "resultActions"].forEach((id) => $(id).classList.add("pre"));
   $("skipBtn").classList.remove("hidden");
   sfx.drumroll();
-  later(1900, () => {
+  later(820, () => {
     $("suspense").classList.add("hidden");
     card.classList.remove("hidden"); card.classList.remove("in"); void card.offsetWidth; card.classList.add("in");
     stage.classList.add("revealed");
-    sfx.win(); flash("good"); confetti(6000, 150, "gold", true);
-    countUp($("winScore"), top, (v) => `⭐ ${v}`);
+    sfx.win(); confetti(850, 64, "gold", true);
+    countUp($("winScore"), top);
     announce(winText);
   });
-  later(2800, () => confetti(3500, 80, "gold", true));
   const order = [...pods].sort((a, b) => Number(b.dataset.rank) - Number(a.dataset.rank)); // 3rd, 2nd, 1st
-  order.forEach((p, i) => later(3300 + i * 560, () => { p.classList.remove("pre"); sfx.thud(Number(p.dataset.rank)); }));
-  later(3300 + order.length * 560 + 400, () => {
+  order.forEach((p, i) => later(1040 + i * 105, () => { p.classList.remove("pre"); sfx.thud(Number(p.dataset.rank)); }));
+  later(1130 + order.length * 105, () => {
     ["boardTitle", "standings", "resultActions"].forEach((id) => $(id).classList.remove("pre"));
     $("skipBtn").classList.add("hidden");
-    revealResultActions();
   });
 }
 
@@ -631,22 +657,20 @@ function playEvent(e, s) {
     announce(`Round ${s.round}. ${mine ? "You ask first" : name + " asks first"}.`);
     const n = s.players.length, table = $("table");
     table.classList.add("dealing");
-    setTimeout(() => sfx.deal(n), 1850);
-    setTimeout(() => table.classList.remove("dealing"), 1850 + n * 130 + 1000);
-    if (mine) setTimeout(() => sfx.yourTurn(), 2800);
+    setTimeout(() => sfx.deal(n), 150);
+    setTimeout(() => table.classList.remove("dealing"), 520);
+    if (mine) setTimeout(() => sfx.yourTurn(), 520);
   } else if (e.type === "turn") {
     if (mine) { sfx.yourTurn(); announce("It is your turn"); } else { sfx.turn(); announce(`${name}'s turn`); }
   } else if (e.type === "react") {
     showBubble(e.to, e.value); sfx.react(e.value);
   } else if (e.type === "correct") {
-    sfx.correct(); flash("good"); confetti(2200, 110); callout("Got it!", `${name}  +${e.points}`, "good"); announce(`${name} guessed right and scored ${e.points}`);
+    sfx.correct(); flash("good"); confetti(750, 42); callout("Got it!", `${name}  +${e.points}`, "good"); announce(`${name} guessed right and scored ${e.points}`);
   } else if (e.type === "wrong") {
     sfx.wrong(); flash("bad"); callout("Nope!", `${name}  ${e.wrong}/3`, "bad"); announce(`${name} guessed wrong`);
     const t = A.tiles.get(e.playerId); if (t && !reduceMotion) { t.root.classList.remove("shake"); void t.root.offsetWidth; t.root.classList.add("shake"); setTimeout(() => t.root.classList.remove("shake"), 500); }
   } else if (e.type === "out") {
     setTimeout(() => sfx.out(), 500); announce(`${name} is out for this round`);
-  } else if (e.type === "gameEnd") {
-    announce("Game over");
   }
 }
 
@@ -659,7 +683,7 @@ function handleEffects(s) {
     }
     if (s.guess && !p.guess) sfx.guess();
     if (s.guess && p.guess && s.guess.yes + s.guess.no > p.guess.yes + p.guess.no) { if (s.guess.yes > p.guess.yes) sfx.voteYes(); else sfx.voteNo(); }
-    if (s.roundDone && !p.roundDone) sfx.roundEnd();
+    if (s.roundDone && !p.roundDone) { sfx.roundEnd(); announce("Round complete"); }
   }
   const maxId = s.events.reduce((m, e) => Math.max(m, e.id), 0);
   if (A.lastEv === null) { A.lastEv = maxId; return; } // never replay old events
@@ -668,6 +692,10 @@ function handleEffects(s) {
 
 // ---------- state from the server ----------
 function onState(s) {
+  if (!A.joined) {
+    clearTimeout(toastTimer);
+    $("toast").hidden = true;
+  }
   A.joined = true; A.retry = 0; A.fatal = false;
   $("net").classList.add("hidden"); $("net").classList.remove("static");
   A.cur = s;
@@ -793,7 +821,12 @@ function bindUI() {
   $("startBtn").onclick = () => send({ type: "start" });
   $("netBtn").onclick = () => { A.retry = 0; A.fatal = false; $("net").classList.remove("static"); $("netBtn").textContent = "Retry now"; connect(); };
   $("retryBtn").onclick = () => location.reload();
-  $("skipBtn").onclick = () => showResultsFinal();
+  $("skipBtn").onclick = () => {
+    showResultsFinal();
+    const target = $("winName");
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+  };
 
   const st = audio.state;
   $("volRange").value = Math.round(st.vol * 100); $("musicChk").checked = st.music;
@@ -861,7 +894,7 @@ async function start() {
     showScreen("menu");
     $("playBtn").focus({ preventScroll: true });
   } catch (err) {
-    $("loadMsg").textContent = "The stage is stuck.";
+    $("loadMsg").textContent = "Could not start the game";
     $("loadErr").textContent = String(err && err.message ? err.message : JSON.stringify(err));
     $("retryBtn").classList.remove("hidden");
     document.querySelector(".blink").style.animation = "none";

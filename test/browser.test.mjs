@@ -96,11 +96,16 @@ const coloursOf = (page, urls) => page.evaluate(async (list) => {
 }, urls);
 
 async function openPlayer(browser, server, player, room) {
-  const ctx = await browser.newContext({ viewport: { width: 1180, height: 900 } });
+  const viewports = { a1: { width: 960, height: 540 }, b2: { width: 390, height: 844 }, c3: { width: 1280, height: 720 } };
+  const ctx = await browser.newContext({ viewport: viewports[player.id], reducedMotion: player.id === "b2" ? "reduce" : "no-preference" });
   ctx.setDefaultTimeout(20000);
   const page = await ctx.newPage();
   const received = [];
   const errors = [];
+  const offOrigin = [];
+  page.on("request", (request) => {
+    if (/^https?:/.test(request.url()) && !request.url().startsWith(server.base + "/")) offOrigin.push(request.url());
+  });
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("websocket", (ws) => {
@@ -111,7 +116,7 @@ async function openPlayer(browser, server, player, room) {
   await page.goto(`${server.base}/?np_dev=${player.name}&np_id=${player.id}&np_room=${room}`);
   await until(async () => !(await page.locator("#playBtn").isDisabled()), `${player.name}'s Play button`);
   return {
-    ...player, page, ctx, errors, received,
+    ...player, page, ctx, errors, received, offOrigin, keyboard: player.id === "a1",
     // A player is legitimately shown the card they were holding once they solve it, so
     // the privacy check has to look only at what arrived during the current round.
     mark: 0,
@@ -126,13 +131,33 @@ async function openPlayer(browser, server, player, room) {
   };
 }
 
+async function activate(player, button) {
+  if (player.keyboard) {
+    await until(async () => {
+      await button.focus();
+      return button.evaluate((element) => document.activeElement === element);
+    }, "keyboard focus to reach the button");
+    await player.page.keyboard.press("Enter");
+  } else {
+    await button.click();
+  }
+}
+
 async function lockInCards(p, files) {
   for (let r = 0; r < 3; r++) {
     const frame = p.page.locator("#slots .frame").nth(r);
-    await frame.locator("input[type=file]").setInputFiles(files[`${p.name}:${r + 1}`]);
+    const input = frame.locator("input[type=file]");
+    const file = files[`${p.name}:${r + 1}`];
+    if (p.keyboard) {
+      const opened = p.page.waitForEvent("filechooser");
+      await input.press("Enter");
+      await (await opened).setFiles(file);
+    } else {
+      await input.setInputFiles(file);
+    }
     await until(() => frame.locator(".drop img").isVisible(), `${p.name}'s picture ${r + 1} preview`);
     await frame.locator(".caption-in").fill(`${p.name}-card${r + 1}`);
-    await frame.locator("button.btn").click();
+    await activate(p, frame.locator("button.btn"));
     await until(async () => /Locked in/.test(await frame.locator(".msg").textContent()),
       `${p.name}'s card ${r + 1} to lock in`);
   }
@@ -160,7 +185,7 @@ test("a whole game in a real browser, then a rematch, shows every card correctly
   const files = await makePictures(ana.page, dir);
 
   for (const p of players) {
-    await p.page.locator("#playBtn").click();
+    await activate(p, p.page.locator("#playBtn"));
     await until(() => p.page.locator("#screen-lobby").isVisible(), `${p.name} in the lobby`);
   }
   for (const p of players) {
@@ -179,7 +204,7 @@ test("a whole game in a real browser, then a rematch, shows every card correctly
       for (const p of players) await lockInCards(p, files);
       await until(async () => !(await host.page.locator("#startBtn").isDisabled()), "the start button");
       for (const p of players) p.markNow(); // only judge pictures sent from here on
-      await host.page.locator("#startBtn").click();
+      await activate(host, host.page.locator("#startBtn"));
 
       for (let round = 1; round <= 3; round++) {
         {
@@ -262,11 +287,11 @@ test("a whole game in a real browser, then a rematch, shows every card correctly
             const cur = await askerId(ana);
             if (!cur) break;
             const asker = players.find((p) => p.id === cur);
-            await asker.page.getByRole("button", { name: "I know it!" }).click();
+            await activate(asker, asker.page.getByRole("button", { name: "I know it!" }));
             for (const p of players) {
               if (p.id === cur) continue;
               await until(() => p.page.getByRole("button", { name: /Correct/ }).isVisible(), `${p.name}'s vote buttons`);
-              await p.page.getByRole("button", { name: /Correct/ }).click();
+              await activate(p, p.page.getByRole("button", { name: /Correct/ }));
             }
             const tile = asker.page.locator(`#table .polaroid[data-player="${cur}"]`);
             await until(async () => /\bsolved\b/.test(await tile.getAttribute("class")), `${asker.name} to solve`);
@@ -284,7 +309,7 @@ test("a whole game in a real browser, then a rematch, shows every card correctly
             await until(async () => /Round complete/.test(await dockTitle(p)), `${p.name} to finish round ${round}`);
           }
           for (const p of players) p.markNow(); // the next round's pictures start here
-          await host.page.getByRole("button", { name: round >= 3 ? "Final results" : "Next round" }).click();
+          await activate(host, host.page.getByRole("button", { name: round >= 3 ? "Final results" : "Next round" }));
         }
       }
 
@@ -292,19 +317,26 @@ test("a whole game in a real browser, then a rematch, shows every card correctly
       for (const p of players) {
         await until(() => p.page.locator("#screen-results").isVisible(), `${p.name} at the results`);
       }
+      const reduced = players.find((p) => p.id === "b2");
+      await until(async () => / wins? with \d+ points?/.test(await reduced.page.locator("#announcer").textContent()), "the winner announcement in reduced motion");
+      if (game === 1) {
+        const skip = host.page.locator("#skipBtn");
+        await skip.waitFor({ state: "visible" });
+        await activate(host, skip);
+      }
       await until(() => host.page.locator("#winnerCard").isVisible(), "the winner card");
       assert.ok((await host.page.locator("#winName").textContent()).trim().length > 0, "the winner should be named");
       assert.equal(await host.page.locator("#standings li").count(), 3, "every player appears in the standings");
 
       // Skip must bring the whole board in at once
-      if (await host.page.locator("#skipBtn").isVisible()) await host.page.locator("#skipBtn").click();
+
       for (const id of ["standings", "resultActions", "boardTitle"]) {
         await until(async () => !/\bpre\b/.test(await host.page.locator("#" + id).getAttribute("class")),
           `#${id} to be shown after Skip`);
       }
 
       if (game === 1) {
-        await host.page.getByRole("button", { name: "Play again" }).click();
+        await activate(host, host.page.getByRole("button", { name: "Play again" }));
         for (const p of players) {
           await until(() => p.page.locator("#screen-lobby").isVisible(), `${p.name} back in the lobby`);
           assert.equal(await p.page.locator("#slots .frame.locked").count(), 0,
@@ -316,5 +348,6 @@ test("a whole game in a real browser, then a rematch, shows every card correctly
 
   for (const p of players) {
     assert.deepEqual(p.errors, [], `${p.name}'s browser logged errors`);
+    assert.deepEqual(p.offOrigin, [], `${p.name} loaded off-origin resources`);
   }
 });

@@ -2,11 +2,19 @@
 
 Run the Node tests with `npm test` and the local Worker tests with `npm run test:cloudflare`. Chromium is needed once: `npx playwright install chromium`.
 
+## Presentation checks
+
+- `npm run test:presentation` decodes all 29 effects and four music moods, measures them through the shipped Web Audio mix, checks the asset budgets, and exercises the numbered development sound lab. See the [level table](AUDIO-LEVELS.md).
+- The multiplayer browser test uses all three target sizes. One player activates game controls with Enter and opens the native file picker by keyboard. Another uses reduced motion. JPEG fixtures are supplied to the picker by the test runner. The test plays three rounds and a rematch and inspects actual WebSocket frames for the hidden-card rule.
+- The screenshot matrix covers 31 states each at 1280 × 720, 960 × 540 and 390 × 844. The final captures had no horizontal overflow, action dock overlap, visible undersized buttons, or off-origin asset requests. The dense table and lobby roster are independently scrollable. Checked text color pairs ranged from 6.54:1 to 16.43:1.
+- Real Discord sign-in and play, a physical phone's web view and performance, screen-reader behavior, and the mix on real speakers and headphones remain manual checks for this design.
+
 ```
 test:server   30 tests   pass
 test:browser   1 test    pass   (two full games, three browser pages)
 test:audio     2 tests   pass   (all 27 effects rendered and measured)
 test:cloudflare 3 tests  pass   (Worker routing, isolated rooms, reconnects, and browser games)
+test:presentation 2 tests pass (bundled audio, asset budgets, and the sound lab)
 ```
 
 ## What the automated tests cover

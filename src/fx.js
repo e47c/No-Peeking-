@@ -17,7 +17,7 @@ export function intro(title, sub = "") {
   o.className = "intro";
   void o.offsetWidth;
   o.classList.add("run");
-  introTimer = setTimeout(() => { o.className = "intro"; o.replaceChildren(); }, 2700);
+  introTimer = setTimeout(() => { o.className = "intro"; o.replaceChildren(); }, reduce() ? 800 : 1050);
 }
 
 export function callout(text, sub = "", kind = "good") {
@@ -28,7 +28,7 @@ export function callout(text, sub = "", kind = "good") {
   el.appendChild(m);
   if (sub) { const s = document.createElement("div"); s.className = "callout-sub"; s.textContent = sub; el.appendChild(s); }
   box.appendChild(el);
-  setTimeout(() => el.remove(), 2400);
+  setTimeout(() => el.remove(), 1050);
 }
 
 export function flash(kind) {
@@ -48,14 +48,14 @@ const densityScale = () =>
   Math.max(0.18, Math.min(1, (window.innerWidth * window.innerHeight) / REFERENCE_AREA));
 
 const PALETTES = {
-  party: ["#e4000f", "#e0b43c", "#f4f0e4", "#ff3326", "#c08f4a", "#0a0a0c"],
+  party: ["#ddf67a", "#c5b4ff", "#f7f2e5", "#a8ebc8"],
   // The winner moment is gold, so the confetti agrees with it instead of competing.
-  gold: ["#e0b43c", "#ffe9a8", "#8c6a16", "#f4f0e4", "#e4000f", "#c08f4a"],
+  gold: ["#ddf67a", "#f7f2e5", "#c5b4ff"],
 };
 
 export function confetti(ms = 2500, count = 140, palette = "party", sides = false) {
+  if (reduce()) return;
   count = Math.max(10, Math.round(count * densityScale()));
-  if (reduce()) count = Math.min(count, 24);
   const cv = document.getElementById("confetti");
   const c = cv.getContext("2d");
   if (cv.width !== window.innerWidth || cv.height !== window.innerHeight) {

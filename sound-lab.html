@@ -1,0 +1,26 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>No Peeking! Sound Lab</title>
+  </head>
+  <body>
+    <main class="screen lab">
+      <h1>Sound lab</h1>
+      <p class="menu-note">Choose a numbered cue to hear it. Music loops until stopped.</p>
+      <div class="lab-controls">
+        <label class="field">Volume <input id="volume" type="range" min="0" max="100"></label>
+        <label class="check"><input id="muted" type="checkbox"> Mute</label>
+        <button class="btn ghost" id="stop" type="button">Stop music</button>
+      </div>
+      <p id="playing" class="menu-note" role="status">Ready.</p>
+      <h2>Sound effects</h2>
+      <div class="lab-grid" id="effects"></div>
+      <h2>Music</h2>
+      <div class="lab-grid" id="music"></div>
+    </main>
+    <script type="module" src="/src/sound-lab.js"></script>
+  </body>
+</html>

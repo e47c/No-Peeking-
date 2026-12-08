@@ -692,18 +692,32 @@ function onState(s) {
 function connect() {
   clearTimeout(A.retryTimer);
   const proto = location.protocol === "https:" ? "wss" : "ws";
+  const room = encodeURIComponent(A.instanceId.slice(0, 100));
   let ws;
-  try { ws = new WebSocket(`${proto}://${location.host}/.proxy/ws`); } catch { return scheduleRetry(); }
+  try { ws = new WebSocket(`${proto}://${location.host}/.proxy/ws?room=${room}`); } catch { return scheduleRetry(); }
+  const previous = A.ws;
   A.ws = ws;
-  ws.onopen = () => ws.send(JSON.stringify({ type: "hello", instanceId: A.instanceId, accessToken: A.token }));
+  previous?.close();
+  let heartbeat;
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: "hello", instanceId: A.instanceId, accessToken: A.token }));
+    // Keep an open Cloudflare room resident between moves, without extending its idle expiry.
+    heartbeat = setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) ws.send('{"type":"heartbeat"}');
+    }, 25_000);
+  };
   ws.onmessage = (e) => {
+    if (A.ws !== ws) return;
     let msg; try { msg = JSON.parse(e.data); } catch { return; }
     if (msg.type === "state") onState(msg);
     else if (msg.type === "uploaded") onUploaded(msg.slot);
     else if (msg.type === "error") onServerError(msg.message, msg.slot);
     else if (msg.type === "replaced") onReplaced();
   };
-  ws.onclose = () => { if (A.ws !== ws) return; if (A.fatal) return; scheduleRetry(); };
+  ws.onclose = () => {
+    clearInterval(heartbeat);
+    if (A.ws === ws && !A.fatal) scheduleRetry();
+  };
   ws.onerror = () => {};
 }
 
@@ -799,6 +813,8 @@ async function start() {
     // Running outside Discord - local development, or an automated browser test - needs a
     // way in that does not involve the Discord client at all. The server only accepts
     // these logins when it was started with DEV_AUTH=1, so in production they are refused.
+    let info;
+    const readInfo = async () => (await fetch("/.proxy/api/info")).json();
     const q = new URLSearchParams(location.search);
     const devName = q.get("np_dev");
     if (devName) {
@@ -811,10 +827,13 @@ async function start() {
       // reachable on this branch, which the Discord activity never takes.
       window.__npAudio = { measureSfx, sfxNames };
     } else {
-      const sdk = new DiscordSDK(__CLIENT_ID__);
+      if (!__CLIENT_ID__) info = await readInfo();
+      const clientId = __CLIENT_ID__ || info?.clientId;
+      if (!clientId) throw new Error("The game server is missing its Discord Application ID.");
+      const sdk = new DiscordSDK(clientId);
       A.sdk = sdk;
       await sdk.ready();
-      const { code } = await sdk.commands.authorize({ client_id: __CLIENT_ID__, response_type: "code", state: "", prompt: "none", scope: ["identify"] });
+      const { code } = await sdk.commands.authorize({ client_id: clientId, response_type: "code", state: "", prompt: "none", scope: ["identify"] });
       const res = await fetch("/.proxy/api/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
       const { access_token } = await res.json();
       if (!access_token) throw new Error("The game server did not accept the login. Please try again.");
@@ -824,7 +843,7 @@ async function start() {
     }
 
     try {
-      const info = await (await fetch("/.proxy/api/info")).json();
+      info ??= await readInfo();
       if (info.publicUrl) {
         const base = info.publicUrl.replace(/\/$/, "");
         const link = (id, path) => { $(id).onclick = (e) => { e.preventDefault(); if (A.sdk) A.sdk.commands.openExternalLink({ url: base + path }); else window.open(base + path, "_blank", "noopener"); }; };

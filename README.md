@@ -2,53 +2,39 @@
 
 A party game for Discord voice calls. Everyone uploads 3 character images, then you guess your own hidden character.
 
-## How it works now
-- GitHub keeps your code.
-- A host (Render) runs the game 24/7 from your GitHub code. **No tunnel, no `npm install` on your computer.**
-- When you change a file on GitHub, the host updates the game by itself (1-3 minutes).
+## Hosting on Cloudflare Workers Free
 
----
+No Peeking is hosted on Cloudflare Workers with one Durable Object per room. The Worker serves the web app and handles Discord OAuth. The Durable Object runs the game and keeps images and scores in memory.
 
-## Step 1: Fill in the legal pages
-Open `docs/terms.html` and `docs/privacy.html`. Search for the red parts that start with `[YOUR` and replace them:
-- `[YOUR NAME OR TEAM NAME]`
-- `[YOUR CONTACT EMAIL]` (use an email you check, Discord may contact it)
-- `[NAME OF YOUR HOST, e.g. Render]`
+### First deploy from PowerShell
 
-## Step 2: Put the code on GitHub
-1. Create a **public** repository on github.com (example name: `no-peeking`).
-2. Upload everything from this folder (drag the files in, or use GitHub Desktop).
-3. **Never upload your Client Secret.** It must only go in the host's settings (Step 4).
+Use Node.js 24 LTS. Copy the **Application ID** from your existing Discord app's General Information tab. Keep using that same Discord application.
 
-## Step 3: Turn on GitHub Pages (for the Terms and Privacy links)
-1. In your repo: **Settings -> Pages**.
-2. Source: **Deploy from a branch**. Branch: **main**. Folder: **/docs**. Save.
-3. After 1-2 minutes your links are:
-   - `https://YOUR-USERNAME.github.io/YOUR-REPO/terms.html`
-   - `https://YOUR-USERNAME.github.io/YOUR-REPO/privacy.html`
+```powershell
+npm ci
+npx wrangler login
+npm run deploy:cloudflare -- --var "CLIENT_ID:YOUR_DISCORD_APPLICATION_ID"
+npx wrangler secret put CLIENT_SECRET
+```
 
-## Step 4: Run the game on Render
-1. Go to render.com, sign up, click **New -> Web Service**, and connect your GitHub repo.
-   (Or **New -> Blueprint**, which reads `render.yaml` for you.)
-2. If asked: Build Command `npm install && npm run build`, Start Command `npm start`.
-3. Add **Environment Variables**:
-   - `VITE_CLIENT_ID` = your Client ID
-   - `CLIENT_SECRET` = your Client Secret
-   - `PUBLIC_URL` = your Render link, for example `https://no-peeking.onrender.com` (you see it after creating the service, then add it and redeploy)
-4. Wait for "Live". Open `https://YOUR-APP.onrender.com/healthz`. It should say `ok`.
+Enter the Discord **Client Secret** at Wrangler's prompt, or add it as an encrypted secret in the Worker's **Settings → Variables and Secrets**. You can also set the public Application ID there as the `CLIENT_ID` text variable. Set `PUBLIC_URL` as a runtime variable if you want the legal links to use a specific public hostname. Keep `DEV_AUTH` unset on the deployed Worker.
 
-## Step 5: Tell Discord (Developer Portal)
-1. **Activities -> URL Mappings**: Prefix `/`, Target `YOUR-APP.onrender.com` (no `https://`).
-2. **General Information**: paste your **Terms of Service URL** and **Privacy Policy URL** (from Step 3).
-3. Save.
+1. Open `/healthz`, `/legal/terms.html`, and `/legal/privacy.html` on the Worker URL printed by Wrangler.
+2. In a Discord test app, set **Activities → URL Mappings** to prefix `/` and target the Worker hostname without `https://`. A separate Discord test app needs its own Application ID and secret in a separate Worker deployment. Alternatively, test the existing app in a quiet window and keep its old target handy for rollback.
+3. From a real Discord call, test sign-in, joining from two devices, uploading cards, voting, and reconnecting. Switch the existing app's URL mapping to the Worker hostname after that check. Update the Discord Portal's legal links if they use the retiring host's URL.
+4. If the cutover fails while the old host is still available, restore the old URL mapping. Active games stay with the host where they began, so make the switch between games.
 
-You do this only once. The link never changes.
+### Automatic deployments from GitHub
 
-## Updating the game later
-Edit a file on GitHub (pencil icon) -> **Commit changes** -> wait for Render to redeploy.
-A redeploy restarts the server, so a game in progress is lost. Update when nobody is playing.
+To enable automatic deployments, connect this repo and its `main` branch from the Worker's **Settings → Builds**. Set the build command to `npm run build:cloudflare` and the deploy command to `npx wrangler deploy`. Set `NODE_VERSION` to `24` in **Build variables and secrets**. Set `CLIENT_ID` and the encrypted `CLIENT_SECRET` in the separate Worker runtime settings. You can also deploy manually with `npm run deploy:cloudflare`.
 
-## Optional: run on your own computer
+### Free plan and local tests
+
+Standard WebSockets keep active rooms in memory, so connected rooms use the [Durable Object duration allowance](https://developers.cloudflare.com/durable-objects/platform/pricing/). Its 13,000 GB-seconds per day is roughly **28 hours of connected-room time** before overhead. Two rooms open for an hour use about two room-hours. A reconnect can recover a round only while that room's process still has its state. A Worker restart or quota exhaustion can interrupt games.
+
+Run `npx playwright install chromium` once, then `npm run test:cloudflare` to run the local Worker checks and two browser games. For local Discord testing, copy `.dev.vars.example` to `.dev.vars`, fill in the local bindings, and use `npm run dev:cloudflare`.
+
+## Local development with Node and Vite
 Copy `config.local.example.json` to `config.local.json`, fill it in, then `npm install` and `npm run dev` (and `npm run tunnel`). `config.local.json` is ignored by Git, so it is never uploaded.
 
 ---
@@ -72,13 +58,14 @@ Then open one tab per player:
 
 `np_dev` is the player name, `np_id` their id, and `np_room` puts them in the same game.
 
-**`DEV_AUTH=1` turns off the Discord login check.** Never set it on Render. Without it the
+**`DEV_AUTH=1` enables the development login.** Use it for local testing only. Without it the
 server refuses these fake logins, so the `?np_dev=` links do nothing on the live site.
 
 ## Tests
 
 ```bash
-npm test          # everything
+npm test              # Node server, browser, and audio tests
+npm run test:cloudflare # Worker routing, room isolation, reconnects, and browser games
 npm run test:server   # game rules, over a real server and real WebSockets
 npm run test:browser  # a full game in a real browser, three players
 npm run test:audio    # every sound effect measured: level, balance, harshness

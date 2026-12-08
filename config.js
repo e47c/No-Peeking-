@@ -1,4 +1,4 @@
-// Reads your settings. On the host (Render) they come from "Environment Variables".
+// Reads Node and Vite settings from environment variables or local configuration.
 // On your own computer (optional) they can come from config.local.json (never uploaded to GitHub).
 import fs from "fs";
 

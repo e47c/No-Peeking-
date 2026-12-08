@@ -5,3 +5,7 @@ config.local.json
 *.log
 
 screenshots/
+
+.dev.vars*
+!.dev.vars.example
+.wrangler/

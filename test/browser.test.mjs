@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { startServer, buildTheGame } from "./helpers.mjs";
+import { startServer, startCloudflareServer, buildTheGame } from "./helpers.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -143,11 +143,15 @@ const askerId = (p) => p.page.evaluate(() =>
   document.querySelector("#table .polaroid.asking")?.dataset.player ?? null);
 
 test("a whole game in a real browser, then a rematch, shows every card correctly", async (t) => {
-  buildTheGame();
-  const server = await startServer();
-  const browser = await chromium.launch();
+  const cloudflare = process.env.NP_TEST_CLOUDFLARE === "1";
+  buildTheGame({ cloudflare });
+  const server = await (cloudflare ? startCloudflareServer() : startServer());
+  let browser;
+  t.after(async () => {
+    try { await browser?.close(); } finally { await server.stop(); }
+  });
+  browser = await chromium.launch();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "np-browser-"));
-  t.after(async () => { await browser.close(); await server.stop(); });
 
   const room = "browser-" + Date.now();
   const players = [];

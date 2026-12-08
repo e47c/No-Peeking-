@@ -1,11 +1,12 @@
 # Test report
 
-Run everything with `npm test`. Chromium is needed once: `npx playwright install chromium`.
+Run the Node tests with `npm test` and the local Worker tests with `npm run test:cloudflare`. Chromium is needed once: `npx playwright install chromium`.
 
 ```
 test:server   30 tests   pass
 test:browser   1 test    pass   (two full games, three browser pages)
 test:audio     2 tests   pass   (all 27 effects rendered and measured)
+test:cloudflare 3 tests  pass   (Worker routing, isolated rooms, reconnects, and browser games)
 ```
 
 ## What the automated tests cover
@@ -68,7 +69,7 @@ not reachable in the Discord activity.
 ### Safety of the development login
 
 There is a test that starts the server **without** `DEV_AUTH` and confirms that the fake
-login is refused and the debug view returns 404. This is the configuration Render runs.
+login is refused and the debug view returns 404. The Worker tests check these behaviors too.
 
 ## What the tests cannot cover
 
@@ -111,17 +112,13 @@ The Activity cannot be launched outside Discord, so none of this is automatable.
 - [ ] Twelve people in one game is still usable on a phone screen
 - [ ] A redeploy while a game is running ends it cleanly, with a clear message
 
-### The free hosting plan
+### The Cloudflare deployment
 
-- [ ] Leave the game alone for an hour, then open it. It should say *"Waking the game
-      server up… this can take up to a minute."* and then connect, rather than failing.
-- [ ] `https://<your-render-url>/healthz` says `ok`
+- [ ] The Worker responds with `ok` at `/healthz`.
+- [ ] The Discord URL mapping loads the Worker and forwards WebSocket connections.
 
 ## Known gap
 
 Pictures are deleted when the host moves to the next round. If the host walks away after a
 round finishes, that round's pictures stay in server memory until everyone disconnects
-(immediate) or the room expires (two hours). This is consistent with "deleted after each
-round" for any game that is actually being played, but if you want a hard guarantee the
-round could advance itself after a few idle minutes. That is a gameplay change, so it is
-not done here.
+(immediate), the room expires after two hours of game inactivity, or the room restarts.

@@ -1,0 +1,4 @@
+﻿# Copy to .dev.vars for local Wrangler development with Discord.
+CLIENT_ID=your_discord_app_id
+CLIENT_SECRET=your_discord_client_secret
+PUBLIC_URL=http://localhost:8787

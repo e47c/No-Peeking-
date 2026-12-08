@@ -1,12 +1,12 @@
 import { defineConfig } from "vite";
 import { CLIENT_ID } from "./config.js";
 
-export default defineConfig(({ command }) => {
-  if (command === "build" && !CLIENT_ID) {
+export default defineConfig(({ command, mode }) => {
+  if (command === "build" && mode !== "cloudflare" && !CLIENT_ID) {
     throw new Error("VITE_CLIENT_ID is missing. Add it in your host's Environment Variables.");
   }
   return {
-    define: { __CLIENT_ID__: JSON.stringify(CLIENT_ID) },
+    define: { __CLIENT_ID__: JSON.stringify(mode === "cloudflare" ? "" : CLIENT_ID) },
     server: {
       port: 5173,
       allowedHosts: true,

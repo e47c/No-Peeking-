@@ -14,12 +14,35 @@ export const nextPort = () => portCounter++;
 
 // The server serves the built page, so tests that need a browser build it first. A
 // placeholder client id is enough: they sign in through DEV_AUTH and never talk to Discord.
-export function buildTheGame() {
-  execFileSync(process.execPath, [path.join(ROOT, "node_modules", "vite", "bin", "vite.js"), "build"], {
+export function buildTheGame({ cloudflare = false } = {}) {
+  const args = [path.join(ROOT, "node_modules", "vite", "bin", "vite.js"), "build"];
+  if (cloudflare) args.push("--mode", "cloudflare");
+  execFileSync(process.execPath, args, {
     cwd: ROOT,
     env: { ...process.env, VITE_CLIENT_ID: process.env.VITE_CLIENT_ID || "000000000000000000" },
     stdio: "pipe",
   });
+  if (cloudflare) execFileSync(process.execPath, ["scripts/cloudflare-assets.mjs"], { cwd: ROOT });
+}
+
+export async function startCloudflareServer({ devAuth = true } = {}) {
+  const { unstable_dev } = await import("wrangler");
+  const worker = await unstable_dev(path.join(ROOT, "server", "worker.js"), {
+    config: path.join(ROOT, "wrangler.jsonc"),
+    ip: "127.0.0.1",
+    port: 0,
+    local: true,
+    persist: false,
+    inspect: false,
+    vars: { DEV_AUTH: devAuth ? "1" : "0", CLIENT_ID: "000000000000000000", CLIENT_SECRET: "", PUBLIC_URL: "" },
+    experimental: { disableExperimentalWarning: true, watch: false },
+  });
+  return {
+    base: `http://127.0.0.1:${worker.port}`,
+    port: worker.port,
+    stop: worker.stop,
+    pathForRoom: (room) => `/.proxy/ws?room=${encodeURIComponent(room)}`,
+  };
 }
 
 export async function startServer(env = {}) {
@@ -72,8 +95,9 @@ export class Client {
     this.imgCache = new Map();
   }
 
-  async connect({ instanceId = "inst-1", path = "/ws", token = null } = {}) {
-    const url = `ws://127.0.0.1:${this.server.port}${path}`;
+  async connect({ instanceId = "inst-1", path, token = null } = {}) {
+    const socketPath = path ?? this.server.pathForRoom?.(instanceId) ?? "/ws";
+    const url = `ws://127.0.0.1:${this.server.port}${socketPath}`;
     this.ws = new WebSocket(url);
     await once(this.ws, "open");
     this.ws.on("message", (raw) => {

@@ -14,7 +14,11 @@
     "test:browser": "node --test --test-timeout=900000 test/browser.test.mjs",
     "test:audio": "node --test --test-timeout=300000 test/audio.test.mjs",
     "tunnel": "cloudflared tunnel --url http://localhost:5173",
-    "screenshots": "node test/screenshots.mjs"
+    "screenshots": "node test/screenshots.mjs",
+    "build:cloudflare": "vite build --mode cloudflare && node scripts/cloudflare-assets.mjs",
+    "dev:cloudflare": "npm run build:cloudflare && wrangler dev",
+    "deploy:cloudflare": "npm run build:cloudflare && wrangler deploy",
+    "test:cloudflare": "node --test --test-timeout=120000 test/cloudflare.test.mjs"
   },
   "dependencies": {
     "@discord/embedded-app-sdk": "2.5.0",
@@ -24,6 +28,7 @@
   },
   "devDependencies": {
     "concurrently": "8.2.2",
-    "playwright": "1.49.1"
+    "playwright": "1.49.1",
+    "wrangler": "4.171.1"
   }
 }

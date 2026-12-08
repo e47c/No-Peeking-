@@ -32,19 +32,19 @@ a{color:#c9a063}
 <p><b>Game information:</b> which voice-channel activity session you are in, your score, and your guesses and votes in the current game.</p>
 
 <h2>2. How long we keep it</h2>
-<p>We do <b>not</b> use a database and we do <b>not</b> save your uploads to disk. Everything above is kept only in the server's temporary memory while the game is running:</p>
+<p>We do <b>not</b> store game data in a database or save your uploads to disk. Game data is kept only in the server's temporary memory while the game is running:</p>
 <ul>
-<li>each round's images are deleted when that round ends;</li>
+<li>each round's images are deleted when the host advances to the next round or to the final results;</li>
 <li>all images are deleted when the game ends or the host returns to the lobby;</li>
-<li>everything is deleted when the room becomes empty, after at most 2 hours, or when the server restarts.</li>
+<li>room data is deleted when the room becomes empty, after 2 hours of game inactivity, or when the server process or room restarts.</li>
 </ul>
-<p>Your Discord login token is used once to check who you are, and is not stored.</p>
+<p>The server uses your Discord login token to check who you are each time you connect and does not keep the token after the check.</p>
 
 <h2>3. Who can see it</h2>
 <ul>
 <li><b>Other players in your game</b> can see your Discord name and avatar, your score, and the cards (image and name) shown during the game. You never receive your own hidden card until it is revealed.</li>
 <li><b>Discord</b> receives the normal requests needed for the Activity to run.</li>
-<li><b>Our hosting provider</b> (<span class="todo">Render</span>) runs the server and may keep normal technical logs such as IP addresses and request times.</li>
+<li><b>Our hosting provider</b> (Cloudflare) runs the server and may keep normal technical logs such as IP addresses and request times.</li>
 </ul>
 <p>We do not sell your information, do not show ads, do not use analytics or tracking cookies, and do not share your information with anyone else.</p>
 

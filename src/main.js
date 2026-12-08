@@ -44,7 +44,7 @@ const A = {
   cur: null, prev: null, lastEv: null, screen: "loading",
   imgCache: new Map(), roster: new Map(), tiles: new Map(),
   slots: [], pending: [], pendingName: [], sending: new Set(), slotsBuilt: false,
-  projectionKey: "", railFocusId: null, dockSig: "", guessKey: "", guessActSig: "", resultsKey: "", armTimer: 0,
+  files: new Map(), railFocusId: null, dockSig: "", guessKey: "", guessActSig: "", resultsKey: "", armTimer: 0,
   epoch: null, confirmed: [], autoTried: [], resTimers: [], resIntervals: [],
 };
 
@@ -372,45 +372,89 @@ function updateTile(t, p, s, idx) {
 
 function zoomIn(src, name) { $("zoomImg").src = src; $("zoomImg").alt = name; $("zoomCap").textContent = name; openDlg("dlgZoom"); }
 
-function renderProjection(s) {
-  const activeId = s.guess?.guesserId || s.turn?.currentId;
-  const player = s.players.find((p) => p.id === (activeId || A.myId));
-  const entry = s.table.find((t) => t.holderId === player?.id);
+function renderFile(prefix, player, label, s) {
+  const file = $(prefix + "File");
+  file.hidden = !player;
+  if (!player) {
+    clearFile(prefix);
+    return;
+  }
+  const entry = s.table.find((item) => item.holderId === player.id);
   const src = entry && A.imgCache.get(entry.key);
-  const mine = player?.id === A.myId;
-  const projection = $("projection");
-  const image = $("projectionImage");
-  const zoom = $("projectionZoom");
-  const key = JSON.stringify([s.epoch, s.round, player?.id, entry?.key, Boolean(src)]);
-  const changed = A.projectionKey !== key;
+  const mine = player.id === A.myId;
+  const image = $(prefix + "Image");
+  const zoom = $(prefix + "Zoom");
+  const stamp = $(prefix + "Stamp");
+  const key = JSON.stringify([s.epoch, s.round, player.id, entry?.key, Boolean(src)]);
+  const verdict = player.status === "solved" ? `Solved +${player.lastPoints}` :
+    player.status === "out" ? "Out of guesses" : !player.online ? "Offline" : "";
 
-  $("projectionLabel").lastElementChild.textContent = s.roundDone ? "Round complete" : "On screen";
-  $("projectionPlayer").textContent = mine ? "Your card" : player ? player.name : "Waiting for cards";
-  $("projectionCaption").textContent = src ? entry.name : mine ? "Hidden from you" : "Waiting for picture";
-  projection.dataset.picture = src ? "visible" : mine ? "hidden" : "pending";
-  if (changed) {
+  file.dataset.player = player.id;
+  file.toggleAttribute("data-personal", mine);
+  file.toggleAttribute("data-active", Boolean(!s.roundDone && player.id === s.turn?.currentId));
+  file.dataset.picture = src ? "visible" : mine ? "hidden" : "pending";
+  file.dataset.status = player.status;
+  $(prefix + "Label").textContent = label;
+  $(prefix + "Player").textContent = mine ? `${player.name} (you)` : player.name;
+  $(prefix + "Caption").textContent = src ? entry.name : mine ? "Hidden from you" : "Waiting for picture";
+  const lives = $(prefix + "Lives");
+  if (lives.dataset.wrong !== String(player.wrong)) {
+    lives.dataset.wrong = String(player.wrong);
+    lives.setAttribute("aria-label", `${3 - player.wrong} of 3 guesses left`);
+    lives.replaceChildren(...Array.from({ length: 3 }, (_, i) =>
+      i < player.wrong ? icon("i-eye-closed", "spent") : icon("i-eye")));
+  }
+  const points = $(prefix + "Score");
+  if (points.dataset.points !== String(player.score)) {
+    points.dataset.points = String(player.score);
+    score(points, player.score);
+  }
+  if (stamp.textContent !== verdict) stamp.textContent = verdict;
+  stamp.classList.toggle("hidden", !verdict);
+
+  if (A.files.get(prefix) !== key) {
     if (src) image.src = src; else image.removeAttribute("src");
     image.alt = src ? entry.name : "";
     image.classList.toggle("hidden", !src);
     zoom.hidden = !src;
     zoom.onclick = src ? () => zoomIn(src, entry.name) : null;
-    if (src) zoom.setAttribute("aria-label", `Enlarge projected picture of ${entry.name}`);
+    if (src) zoom.setAttribute("aria-label", `Enlarge picture of ${entry.name}`);
+    $(prefix + "Reactions").replaceChildren();
     if (!reduceMotion) {
-      const frame = projection.querySelector(".projection-frame");
-      frame.classList.remove("project-in");
-      void frame.offsetWidth;
-      frame.classList.add("project-in");
+      file.classList.remove("file-in");
+      void file.offsetWidth;
+      file.classList.add("file-in");
     }
-    A.projectionKey = key;
+    A.files.set(prefix, key);
   }
+}
+
+function clearFile(prefix) {
+  $(prefix + "Image").removeAttribute("src");
+  $(prefix + "Image").alt = "";
+  $(prefix + "Zoom").onclick = null;
+  $(prefix + "Reactions").replaceChildren();
+  A.files.delete(prefix);
+}
+
+function renderCaseDesk(s) {
+  const activeId = s.guess?.guesserId || s.turn?.currentId;
+  const me = s.players.find((p) => p.id === A.myId);
+  const active = s.players.find((p) => p.id === activeId) || me;
+  const companion = active === me
+    ? s.players.find((p) => p !== active && s.table.some((item) => item.holderId === p.id))
+    : me;
+  const activeLabel = active === me ? (activeId ? "Your turn" : "Your file") : "Active file";
+  renderFile("active", active, activeLabel, s);
+  renderFile("companion", companion, companion === me ? "Your file" : "Open file", s);
 
   if (activeId === A.railFocusId) return;
   A.railFocusId = activeId;
-  const active = A.tiles.get(activeId)?.root;
-  if (!active) return;
+  const activeTile = A.tiles.get(activeId)?.root;
+  if (!activeTile) return;
   const rail = $("table");
   if ($("screen-game").querySelector(".table-wrap").contains(document.activeElement)) return;
-  const { left, right } = active.getBoundingClientRect();
+  const { left, right } = activeTile.getBoundingClientRect();
   const railBox = rail.getBoundingClientRect();
   if (left < railBox.left || right > railBox.right) {
     rail.scrollBy({ left: left - railBox.left, behavior: "instant" });
@@ -427,6 +471,7 @@ function updateRailNavigation() {
 }
 
 function renderGame(s) {
+  $("screen-game").dataset.count = String(s.players.length);
   const table = $("table");
   $("railCount").textContent = `${s.players.length} ${s.players.length === 1 ? "player" : "players"}`;
   $("roundLabel").textContent = `Round ${s.round}/${s.totalRounds}`;
@@ -445,17 +490,20 @@ function renderGame(s) {
   if (lights.children.length !== s.totalRounds) { lights.replaceChildren(); for (let i = 0; i < s.totalRounds; i++) lights.appendChild(el("i", "bulb")); }
   [...lights.children].forEach((b, i) => { b.classList.toggle("on", i < s.round); b.classList.toggle("now", i === s.round - 1); });
   lights.setAttribute("aria-label", `Round ${s.round} of ${s.totalRounds}`);
-  renderProjection(s);
   updateRailNavigation();
+  renderCaseDesk(s);
   renderDock(s);
 }
 
 function showBubble(playerId, kind) {
-  const t = A.tiles.get(playerId);
-  if (!t) return;
-  const b = el("div", "bubble " + kind, kind === "yes" ? "YES!" : kind === "no" ? "NO!" : "MAYBE");
-  t.bubbles.appendChild(b);
-  setTimeout(() => b.remove(), 1800);
+  const active = $("activeFile");
+  const target = active.dataset.player === playerId ? $("activeReactions") : A.tiles.get(playerId)?.bubbles;
+  if (!target) return;
+  const label = kind === "yes" ? "Yes" : kind === "no" ? "No" : "Maybe";
+  const bubble = el("div", "bubble " + kind, label);
+  target.appendChild(bubble);
+  while (target.children.length > 3) target.firstElementChild.remove();
+  setTimeout(() => bubble.remove(), 1800);
 }
 
 function renderDock(s) {
@@ -522,7 +570,12 @@ function renderGuess(s) {
     const photo = el("div", "photo");
     const entry = s.table.find((x) => x.holderId === g.guesserId), src = entry ? A.imgCache.get(entry.key) : null;
     if (!iAm && src) { const img = document.createElement("img"); img.alt = entry.name; img.src = src; photo.appendChild(img); }
-    else { const c = el("div", "censor"); c.append(icon("i-eye-closed"), el("span", "", "No peeking!")); photo.appendChild(c); pol.classList.add("mine"); }
+    else {
+      const seal = el("div", "censor");
+      seal.append(icon("i-eye-closed"), el("span", "ink-stamp", iAm ? "Classified" : "Waiting for picture"));
+      photo.appendChild(seal);
+      pol.classList.add("mine");
+    }
     pol.append(photo);
     left.appendChild(pol);
     const info = el("div", "ginfo");
@@ -724,9 +777,9 @@ function playEvent(e, s) {
   } else if (e.type === "turn") {
     if (mine) { sfx.yourTurn(); announce("It is your turn"); } else { sfx.turn(); announce(`${name}'s turn`); }
   } else if (e.type === "react") {
-    showBubble(e.to, e.value); sfx.react(e.value);
+    showBubble(e.to, e.value); sfx.react(e.value); announce(`${name} says ${e.value}`);
   } else if (e.type === "correct") {
-    sfx.correct(); flash("good"); confetti(750, 42); callout("Got it!", `${name}  +${e.points}`, "good"); announce(`${name} guessed right and scored ${e.points}`);
+    sfx.correct(); flash("good"); confetti(520, 22, "party", true); callout("Got it!", `${name}  +${e.points}`, "good"); announce(`${name} guessed right and scored ${e.points}`);
   } else if (e.type === "wrong") {
     sfx.wrong(); flash("bad"); callout("Nope!", `${name}  ${e.wrong}/3`, "bad"); announce(`${name} guessed wrong`);
     const t = A.tiles.get(e.playerId); if (t && !reduceMotion) { t.root.classList.remove("shake"); void t.root.offsetWidth; t.root.classList.add("shake"); setTimeout(() => t.root.classList.remove("shake"), 500); }
@@ -773,10 +826,9 @@ function onState(s) {
     if (s.phase !== "ROUND") {
       $("table").replaceChildren();
       A.tiles.clear();
-      A.projectionKey = "";
       A.railFocusId = null;
-      $("projectionImage").removeAttribute("src");
-      $("projectionZoom").onclick = null;
+      clearFile("active");
+      clearFile("companion");
     }
   }
   const screen = s.phase === "LOBBY" ? "lobby" : s.phase === "ROUND" ? "game" : "results";

@@ -6,7 +6,10 @@ import { startServer } from "./helpers.mjs";
 
 const pass = process.argv[2] || "after";
 const output = process.env.NP_SCREENSHOTS_ROOT || "screenshots";
-const sizes = [[1440, 900], [1280, 720], [960, 540], [390, 844]];
+const sizes = [[1440, 900], [1280, 720], [960, 540], [390, 844]].filter(
+  (size) => !process.env.NP_VIEWPORT || size.join("x") === process.env.NP_VIEWPORT
+);
+assert.ok(sizes.length, "NP_VIEWPORT must be one of the standard screenshot sizes");
 const colors = ["#137575", "#b15931", "#785891", "#687634", "#406782", "#9e545d"];
 const names = ["Mika", "Jules", "Samira", "Ren", "Val", "Imani", "Jin", "Charlie", "Noor", "Dani", "Alex", "Alexandria The Extremely Long Display Name"];
 const characters = ["The Night Courier", "Captain Tangerine", "Professor Plum", "The Moss Keeper", "River Scout", "Lady Velvet"];
@@ -69,7 +72,7 @@ try {
     await shot("01-loading");
     releaseInfo();
     await page.locator("#playBtn").waitFor();
-    await shot("02-menu");
+    await shot("02-menu", 560);
     await click("#howBtn");
     await shot("03-help");
     await close("#dlgHow");
@@ -169,8 +172,10 @@ try {
     await shot("21b-vote-receipt");
     round(three, "1", { events: [{ id: 2, type: "react", playerId: "2", to: "1", value: "yes" }, { id: 3, type: "react", playerId: "3", to: "2", value: "no" }, { id: 4, type: "react", playerId: "2", to: "3", value: "maybe" }] });
     await shot("22-quick-answers", 260);
-    round(three, "2", { log: "Mika guessed right! +3 points", events: [{ id: 5, type: "correct", playerId: "1", points: 3 }] });
+    const solved = three.map((player, i) => i === 0 ? { ...player, status: "solved", score: 3, lastPoints: 3 } : player);
+    round(solved, "2", { log: "Mika guessed right! +3 points", events: [{ id: 5, type: "correct", playerId: "1", points: 3 }] });
     await shot("23-correct-confetti");
+    await shot("23b-your-file-revealed", 1750);
     round(three, "1", { log: "Jules guessed wrong (1/3)", events: [{ id: 6, type: "wrong", playerId: "2", wrong: 1 }] });
     await shot("24-wrong");
     round(three, null, { roundDone: true });

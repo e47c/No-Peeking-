@@ -289,10 +289,10 @@ test("a whole game in a real browser, then a rematch, shows every card correctly
             const cur = await askerId(ana);
             if (!cur) break;
             const asker = players.find((p) => p.id === cur);
-            const projection = asker.page.locator("#projection");
-            await until(async () => (await projection.getAttribute("data-picture")) === "hidden", "the active player's shutter");
-            assert.equal(await projection.locator("img").getAttribute("src"), null);
-            assert.equal(await projection.locator("#projectionZoom").isVisible(), false);
+            const activeFile = asker.page.locator("#activeFile");
+            await until(async () => (await activeFile.getAttribute("data-picture")) === "hidden", "the active player's sealed file");
+            assert.equal(await activeFile.locator("img").getAttribute("src"), null);
+            assert.equal(await activeFile.locator("#activeZoom").isVisible(), false);
             await activate(asker, asker.page.getByRole("button", { name: "I know it!" }));
             await asker.page.locator("#dlgGuess").waitFor({ state: "visible" });
             assert.equal(await asker.page.locator("#dlgGuess img").count(), 0);
@@ -302,7 +302,10 @@ test("a whole game in a real browser, then a rematch, shows every card correctly
               const correct = p.page.getByRole("button", { name: "Correct" });
               await until(() => correct.isVisible(), `${p.name}'s vote buttons`);
               const expected = await p.page.locator(`#table [data-player="${cur}"] img`).getAttribute("src");
-              assert.equal(await p.page.locator("#projectionImage").getAttribute("src"), expected);
+              assert.equal(await p.page.locator("#activeImage").getAttribute("src"), expected);
+              assert.equal(await p.page.locator("#companionFile").getAttribute("data-player"), p.id);
+              const ownFile = p.page.locator(`#table [data-player="${p.id}"] img`);
+              assert.equal(await p.page.locator("#companionImage").getAttribute("src"), await ownFile.getAttribute("src"));
               assert.equal(await p.page.locator("#dlgGuess img").getAttribute("src"), expected);
               await activate(p, correct);
               if (++votes === 1) {
@@ -314,6 +317,9 @@ test("a whole game in a real browser, then a rematch, shows every card correctly
             // Once solved, the player is finally shown the card they were holding - which
             // belongs to another player, not their own upload.
             await until(async () => /\brevealed\b/.test(await tile.getAttribute("class")), `${asker.name}'s reveal`);
+            const dossier = asker.page.locator(`.dossier[data-player="${cur}"][data-status="solved"]`);
+            await until(() => dossier.locator(".verdict").isVisible(), "the solved dossier stamp");
+            assert.match(await dossier.locator(".verdict").textContent(), /^Solved \+\d+$/);
             const owner = secretOwnerOf[cur];
             const expected = owner.colours[round - 1];
             const revealed = await cardColour(asker.page, cur);
@@ -334,7 +340,8 @@ test("a whole game in a real browser, then a rematch, shows every card correctly
         await until(() => p.page.locator("#screen-results").isVisible(), `${p.name} at the results`);
       }
       for (const p of players) {
-        assert.equal(await p.page.locator("#projectionImage").getAttribute("src"), null);
+        assert.equal(await p.page.locator("#activeImage").getAttribute("src"), null);
+        assert.equal(await p.page.locator("#companionImage").getAttribute("src"), null);
         assert.equal(await p.page.locator("#table img, #dlgGuess img, #zoomImg[src]").count(), 0);
       }
       const reduced = players.find((p) => p.id === "b2");

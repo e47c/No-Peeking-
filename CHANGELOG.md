@@ -1,5 +1,11 @@
 # Changelog
 
+## The Case Desk
+
+- Built a full-bleed case file poster and a playfield inspired by the player's reference screenshots.
+- The two principal dossiers show the current player and the viewer's own card. On a two-person turn, the dossiers are the whole table. Larger rooms keep the file index.
+- A redacted dossier shows no image until the server allows it. The solution reveals the image and stamps earned points. The active dossier receives quick-answer notes.
+
 ## The Screening Room
 
 - Built a full-bleed projector poster with locally bundled Dela Gothic One and Space Grotesk.

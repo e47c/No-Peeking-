@@ -3,13 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#100d0c" />
+    <meta name="theme-color" content="#182420" />
     <title>No Peeking!</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body data-screen="loading">
     <!-- icon set -->
     <svg class="icon-library" width="0" height="0" aria-hidden="true" focusable="false">
+      <symbol id="i-print" viewBox="0 0 100 100">
+        <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M14 31C20 17 34 9 51 9c17 0 30 8 37 21M11 44c6-17 20-28 40-28 18 0 34 11 38 29M12 55c6-21 20-32 39-32 20 0 34 14 36 33l-1 10M14 66c6-12 6-18 13-25 6-7 14-11 24-11 17 0 29 13 29 29 0 8-2 16-5 23M17 75c10-13 7-24 17-32 5-4 10-6 17-6 14 0 23 10 23 23 0 10-2 21-6 28M23 81c7-10 10-18 11-26 1-7 8-12 17-12 9 0 16 7 16 16 0 12-3 24-8 34M29 87c8-14 11-20 11-29 1-6 5-8 11-8 5 0 10 5 10 10 0 11-4 25-9 35M36 91c7-13 11-24 11-31 0-3 2-4 4-4s4 2 4 5c0 9-5 24-11 33"/>
+          <path d="M22 26c-6 4-12 12-14 21M84 74l-3 8M34 13c7-3 14-4 19-4"/>
+        </g>
+      </symbol>
       <symbol id="i-eye" viewBox="0 0 32 20"><path d="M1.5 10C6.5 2.5 25.5 2.5 30.5 10 25.5 17.5 6.5 17.5 1.5 10Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="10" r="4.4" fill="currentColor"/></symbol>
       <symbol id="i-eye-closed" viewBox="0 0 32 20"><path d="M1.5 6C7 13.5 25 13.5 30.5 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M7 11.6l-2.6 3.8M16 13.4v4.8M25 11.6l2.6 3.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
       <symbol id="i-camera" viewBox="0 0 32 28"><path d="M3 8h6l2-4h10l2 4h6v17H3z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="16" cy="16" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/></symbol>
@@ -50,7 +56,7 @@
       <section id="screen-menu" class="screen menu hidden">
         <div class="menu-copy">
           <p class="eyebrow"><svg aria-hidden="true"><use href="#i-mic"/></svg> A voice-call party game</p>
-          <h1 class="title"><span class="title-first">No <svg class="title-eye" aria-hidden="true"><use href="#i-eye"/></svg></span><span class="title-last">Peeking<i>!</i></span></h1>
+          <h1 class="title"><span class="title-first">No</span><span class="title-last">Peeking<i>!</i></span></h1>
           <p class="tagline">Everyone can see your card. <strong>Except you.</strong></p>
           <div class="menu-btns">
             <button id="playBtn" class="btn primary huge" type="button" data-sfx="none" disabled>Play <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
@@ -60,6 +66,15 @@
           <div id="whoChip" class="who-chip hidden"></div>
           <p class="menu-note">Your voice call is your room. No code needed.</p>
           <footer id="legal" class="legal hidden"><a id="termsLink" href="#">Terms</a><a id="privacyLink" href="#">Privacy</a></footer>
+        </div>
+        <div class="case-poster" aria-hidden="true">
+          <div class="poster-print"><svg><use href="#i-print"/></svg></div>
+          <div class="poster-file">
+            <div class="poster-clamp"></div>
+            <div class="poster-mark"><svg><use href="#i-eye-closed"/></svg></div>
+            <div class="poster-stamp">Classified</div>
+            <div class="poster-redactions"><i></i><i></i><i></i></div>
+          </div>
         </div>
       </section>
 
@@ -72,7 +87,7 @@
             <div id="ghosts" class="ghosts"></div>
           </aside>
           <section class="cards" aria-labelledby="cardsTitle">
-            <div class="section-heading"><h2 id="cardsTitle" class="section-title">Your cards</h2><span id="cardCount" class="count">0/3 ready</span></div>
+            <div class="section-heading"><h2 id="cardsTitle" class="section-title">Prepare your cards</h2><span id="cardCount" class="count">0/3 ready</span></div>
             <p class="help">Add a picture and a name for each round.</p>
             <div id="slots" class="slots"></div>
             <div class="start-wrap">
@@ -85,25 +100,59 @@
 
       <!-- GAME -->
       <section id="screen-game" class="screen hidden">
-        <div id="projection" class="projection">
-          <div class="projection-in">
-            <div class="projection-copy">
-              <p id="projectionLabel" class="eyebrow"><svg aria-hidden="true"><use href="#i-eye"/></svg><span>On screen</span></p>
-              <h2 id="projectionPlayer"></h2>
-              <p id="projectionCaption" class="projection-caption"></p>
-            </div>
-            <div class="projection-frame">
-              <img id="projectionImage" class="hidden" alt="" />
-              <div id="projectionShutter" class="shutter">
-                <div class="shutter-mark"><svg aria-hidden="true"><use href="#i-eye-closed"/></svg></div>
+        <div class="case-desk">
+          <article id="activeFile" class="dossier">
+            <header class="file-head">
+              <p id="activeLabel" class="file-tab"></p>
+              <div class="file-stats">
+                <div id="activeLives" class="file-lives" role="img"></div>
+                <div id="activeScore" class="file-score"></div>
               </div>
-              <button id="projectionZoom" class="zoombtn" type="button" hidden><svg aria-hidden="true"><use href="#i-zoom"/></svg></button>
+            </header>
+            <div class="file-image">
+              <img id="activeImage" class="hidden" alt="" />
+              <div class="redaction" aria-hidden="true">
+                <svg><use href="#i-eye-closed"/></svg>
+                <span class="ink-stamp">Classified</span>
+                <div class="redaction-bars"><i></i><i></i><i></i></div>
+              </div>
+              <div id="activeStamp" class="ink-stamp verdict hidden"></div>
+              <div id="activeReactions" class="file-reactions" aria-hidden="true"></div>
+              <button id="activeZoom" class="zoombtn" type="button" hidden><svg aria-hidden="true"><use href="#i-zoom"/></svg></button>
             </div>
-          </div>
+            <footer class="file-foot">
+              <h2 id="activePlayer"></h2>
+              <p id="activeCaption"></p>
+            </footer>
+          </article>
+          <article id="companionFile" class="dossier">
+            <header class="file-head">
+              <p id="companionLabel" class="file-tab"></p>
+              <div class="file-stats">
+                <div id="companionLives" class="file-lives" role="img"></div>
+                <div id="companionScore" class="file-score"></div>
+              </div>
+            </header>
+            <div class="file-image">
+              <img id="companionImage" class="hidden" alt="" />
+              <div class="redaction" aria-hidden="true">
+                <svg><use href="#i-eye-closed"/></svg>
+                <span class="ink-stamp">Classified</span>
+                <div class="redaction-bars"><i></i><i></i><i></i></div>
+              </div>
+              <div id="companionStamp" class="ink-stamp verdict hidden"></div>
+              <div id="companionReactions" class="file-reactions" aria-hidden="true"></div>
+              <button id="companionZoom" class="zoombtn" type="button" hidden><svg aria-hidden="true"><use href="#i-zoom"/></svg></button>
+            </div>
+            <footer class="file-foot">
+              <h2 id="companionPlayer"></h2>
+              <p id="companionCaption"></p>
+            </footer>
+          </article>
         </div>
         <div class="table-wrap">
           <div class="rail-heading">
-            <h3 id="railTitle">Everyone's cards</h3>
+            <h3 id="railTitle">File index</h3>
             <div class="rail-meta">
               <span id="railCount"></span>
               <div id="railNav" class="rail-nav" hidden>

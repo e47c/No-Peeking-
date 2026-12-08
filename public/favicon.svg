@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <style>
-    :root { --ink:#100d0c; --red:#a52b23; --amber:#f3c880; }
+    :root { --ink:#182420; --red:#a53025; --amber:#f4e8cd; }
   </style>
   <rect x="2" y="2" width="60" height="60" rx="8" fill="var(--red)"/>
   <path d="M2 22h60v20H2z" fill="var(--ink)"/>

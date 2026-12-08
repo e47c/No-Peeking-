@@ -10,7 +10,7 @@ Apply these rules to UI changes in No Peeking.
 
 ## Design and implementation
 
-- Use the Screening Room palette, with black lacquer, warm projector light, and vermilion action cues. Use Dela Gothic One and Space Grotesk, bundled locally. Avoid Inter, Roboto, system UI defaults, purple gradients, and nested decorative cards.
+- Use the Case Desk palette, with deep green, ivory, manila, and vermilion ink. Use Big Shoulders and Space Grotesk, bundled locally. Avoid Inter, Roboto, system UI defaults, purple gradients, and nested decorative cards.
 - Build full-bleed scenes and reserve cards for real objects in the game. Keep the turn, available action, and latest outcome easy to find. Pair color with text or a recognizable symbol and support a 44 CSS px minimum interactive target.
 - Resolve authored colors, spacing steps, radii, font sizes, surface treatments, and motion through `styles/tokens.css`. Extend named tokens when needed. Use visible keyboard focus and respect reduced motion.
 - Serve all game assets from the same origin. Keep the Discord proxy routes, game protocol, and hidden-card privacy intact.
